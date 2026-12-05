@@ -1,0 +1,41 @@
+# 编辑器缩进与行尾约定：上游文件沿用上游风格，本分支新增的脚本与 Makefile 用 Tab
+# 创建日期：2026-12-05
+# 修改日期：2026-12-05
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+
+# 上游 C/C++/Objective-C 由 .clang-format 决定格式：2 空格缩进，不用 Tab
+[*.{c,cc,cpp,cxx,h,hpp,m,mm}]
+indent_style = space
+indent_size = 2
+
+[{CMakeLists.txt,*.cmake}]
+indent_style = space
+indent_size = 4
+
+# 上游 Web 文件缩进不统一(2 或 4 空格)，不在此指定，编辑器按文件现状处理
+
+[*.{json,yml,yaml,toml}]
+indent_style = space
+indent_size = 2
+
+[*.py]
+indent_style = space
+indent_size = 4
+
+# 上游 Shell 脚本用 2 空格
+[*.sh]
+indent_style = space
+indent_size = 2
+
+# 本分支新增的脚本与 Makefile 按 charles-coding 用 Tab
+[{Makefile,scripts/check.sh,scripts/test.sh,scripts/ci-local.sh,scripts/hooks/*}]
+indent_style = tab
+
+# 上游 Windows 批处理与着色器以 CRLF 入库
+[*.{bat,hlsl}]
+end_of_line = unset

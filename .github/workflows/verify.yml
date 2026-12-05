@@ -1,0 +1,144 @@
+# CI 交付闸门：规范校验、提交信息扫描、macOS 构建与单元测试，汇总为 required check ci
+# 创建日期：2026-12-05
+# 修改日期：2026-12-05
+name: verify
+
+# push 默认分支也要运行：PR 合并后在 master 上再跑一次，发现问题走 revert 流程
+on:
+  push:
+    branches:
+      - master
+      - "feature/**"
+      - "agents/**"
+  pull_request:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: 规范校验
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # 与本地 make lint 共用同一步骤：只查相对已合入上游提交的改动，并校验 workflow 清单
+      - name: scripts/ci-local.sh lint
+        run: bash scripts/ci-local.sh lint
+
+  commit-scan:
+    name: 提交信息扫描
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # 只扫本仓库自己的提交：排除目标分支与上游已有的提交
+      - name: scripts/ci-local.sh commit_scan
+        env:
+          CI_TARGET_REF: origin/${{ github.base_ref || 'master' }}
+        run: bash scripts/ci-local.sh commit_scan
+
+  test:
+    name: macOS 构建与单元测试
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 2G
+      CCACHE_SLOPPINESS: time_macros,include_file_mtime,include_file_ctime
+      CPM_SOURCE_CACHE: ${{ github.workspace }}/.cpm-cache
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          submodules: recursive
+
+      - name: 缓存 Homebrew 下载
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ~/Library/Caches/Homebrew/downloads
+          key: brew-macos-15-${{ hashFiles('.github/workflows/verify.yml') }}
+          restore-keys: |
+            brew-macos-15-
+
+      # 依赖清单与上游 ci-macos.yml 一致，去掉只用于文档的 doxygen 与 graphviz，加上 ninja 与 ccache
+      - name: 安装 Homebrew 依赖
+        timeout-minutes: 10
+        run: |
+          brew install --force \
+            boost \
+            ccache \
+            cmake \
+            icu4c@78 \
+            miniupnpc \
+            ninja \
+            openssl@4 \
+            opus \
+            pkgconf \
+            qtbase \
+            qtsvg
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: 缓存 ccache 与 CPM 源码
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: |
+            .ccache
+            .cpm-cache
+          key: native-macos-15-${{ github.ref_name }}-${{ github.sha }}
+          restore-keys: |
+            native-macos-15-${{ github.ref_name }}-
+            native-macos-15-master-
+            native-macos-15-
+
+      # test_sunshine 的托盘截图用例需要屏幕录制权限，与上游 ci-macos.yml 使用同一个 action
+      - name: 配置 macOS 屏幕录制权限
+        uses: LizardByte/tray/.github/actions/configure-macos-screen-recording@54e3a4aa79f97ae5f15a28fc4ac02c4ce335aea3  # master 2026-12-05
+
+      - name: scripts/ci-local.sh test
+        run: |
+          echo "::add-matcher::.github/matchers/gcc.json"
+          bash scripts/ci-local.sh test
+          ccache --show-stats
+
+  # 合并条件之一：ruleset 的 required check 只认名为 ci 的检查，汇总上面三个 job 的结论
+  ci:
+    name: ci
+    runs-on: ubuntu-latest
+    needs:
+      - lint
+      - commit-scan
+      - test
+    if: ${{ always() }}
+    steps:
+      - name: 汇总交付闸门结论
+        env:
+          LINT_RESULT: ${{ needs.lint.result }}
+          COMMIT_SCAN_RESULT: ${{ needs.commit-scan.result }}
+          TEST_RESULT: ${{ needs.test.result }}
+        run: |
+          if [ "${LINT_RESULT}" != "success" ] || [ "${COMMIT_SCAN_RESULT}" != "success" ] || [ "${TEST_RESULT}" != "success" ]; then
+            echo "[NG] 交付闸门未全部通过：lint=${LINT_RESULT} commit-scan=${COMMIT_SCAN_RESULT} test=${TEST_RESULT}"
+            exit 1
+          fi
+          echo "[OK] 交付闸门全部通过"
