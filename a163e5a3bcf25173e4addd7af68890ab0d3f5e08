@@ -6,7 +6,7 @@
  "base_sha": "4025cbc7cbd96852b9ad95b6c2e136df82c3ac70",
  "verdict": "pass",
  "verifier": {
-  "agent_id": "pr-reviewer:312c6d04-039b-4732-8f90-fead8c0013e1",
+  "agent_id": "pr-reviewer:15fafb49-ac77-41b8-b5cc-f5beccdad92c",
   "model": "opus"
  },
  "author": {
@@ -18,20 +18,12 @@
  "ci": {
   "cmd": "make ci-local",
   "exit_code": 0,
-  "output_sha256": "6593b9c3258fe790738c5273e7aa66102e6b42e0b54034d11ad32f29776c41db",
-  "output_tail": "x265 [info]: b-pyramid / weightp / weightb       : 0 / 0 / 0\nx265 [info]: References / ref-limit  cu / depth  : 1 / off / off\nx265 [info]: Rate Control / qCompress            : CRF-28.0 / 0.60\nx265 [info]: tools: rd=2 psy-rd=2.00 early-skip rskip mode=1 tmvp fast-intra\nx265 [info]: tools: strong-intra-smoothing deblock\nx265 [info]: frame I:      1, Avg QP:25.09  kb/s: 19.92   \n\nencoded 1 frames in 0.00s (357.53 fps), 19.92 kb/s, Avg QP:25.09"
+  "output_sha256": "e2fb318d7a41be2d40cc925e061f6734aaeff87204329fc25b5c26ec46978dc9",
+  "output_tail": "x265 [info]: b-pyramid / weightp / weightb       : 0 / 0 / 0\nx265 [info]: References / ref-limit  cu / depth  : 1 / off / off\nx265 [info]: Rate Control / qCompress            : CRF-28.0 / 0.60\nx265 [info]: tools: rd=2 psy-rd=2.00 early-skip rskip mode=1 tmvp fast-intra\nx265 [info]: tools: strong-intra-smoothing deblock\nx265 [info]: frame I:      1, Avg QP:25.09  kb/s: 19.92   \n\nencoded 1 frames in 0.00s (262.61 fps), 19.92 kb/s, Avg QP:25.09"
  },
  "commands": [
   {
-   "cmd": "git diff 4025cbc7cbd96852b9ad95b6c2e136df82c3ac70..a163e5a3bcf25173e4addd7af68890ab0d3f5e08",
-   "claimed_exit": 0,
-   "exit_code": 0,
-   "replayed": true,
-   "output_sha256": "3ca20460503fbcf8b8d17089786267aa4ab61f9694810d1ade63a0c4eabb0757",
-   "output_tail": "+\n+TEST(FfmpegHeadersTest, AvcodecHeaderMatchesLinkedLibraryMajorVersion) {\n+  EXPECT_EQ(AV_VERSION_MAJOR(avcodec_version()), LIBAVCODEC_VERSION_MAJOR);\n+}\n+\n+TEST(FfmpegHeadersTest, AvutilHeaderMatchesLinkedLibraryMajorVersion) {\n+  EXPECT_EQ(AV_VERSION_MAJOR(avutil_version()), LIBAVUTIL_VERSION_MAJOR);\n+}"
-  },
-  {
-   "cmd": "make ci-local > /tmp/review-pr1-a1-ci-local.log 2>&1; echo \"exit=$?\" >> /tmp/review-pr1-a1-ci-local.log",
+   "cmd": "make ci-local > /tmp/review-a1-ci-local.log 2>&1; echo \"exit=$?\" >> /tmp/review-a1-ci-local.log",
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
@@ -39,12 +31,17 @@
    "output_tail": ""
   },
   {
-   "cmd": "python3 -I verify_probe/test_probe_pr.py",
+   "cmd": "uv run --no-project --with pytest python -m pytest -q -s verify_probe/test_probe_pr.py 2>&1 | tail -5",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "grep -h \"define LIBAVCODEC_VERSION_MAJOR\\|define LIBAVUTIL_VERSION_MAJOR\" cmake-build-ci/_deps/ffmpeg-v2026.1017.131201/ffmpeg/include/libavcodec/version_major.h cmake-build-ci/_deps/ffmpeg-v2026.1017.131201/ffmpeg/include/libavutil/version.h; echo ---; grep -h \"define LIBAVCODEC_VERSION_MAJOR\\|define LIBAVUTIL_VERSION_MAJOR\" /opt/homebrew/include/libavcodec/version_major.h /opt/homebrew/include/libavutil/version.h",
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "a1cc98e7d19040a9042f1ec9d8004d918463141f47f2722b7d36608b10ff7d24",
-   "output_tail": "test_before_reverses_argument_order (__main__.FfmpegIncludeOrderProbe.test_before_reverses_argument_order) ... ok\ntest_prefix_order_mismatches_and_fixed_order_matches (__main__.FfmpegIncludeOrderProbe.test_prefix_order_mismatches_and_fixed_order_matches) ... ok\ntest_real_build_puts_bundled_ffmpeg_before_homebrew (__main__.FfmpegIncludeOrderProbe.test_real_build_puts_bundled_ffmpeg_before_homebrew) ... ok\n\n----------------------------------------------------------------------\nRan 3 tests in 1.054s\n\nOK"
+   "output_sha256": "b5bfc1ef1924ac5a78e81e685717a5fdfe0221bd7d561c19b4e9fc9a18901a7b",
+   "output_tail": "#define LIBAVCODEC_VERSION_MAJOR  63\n#define LIBAVUTIL_VERSION_MAJOR  61\n---\n#define LIBAVCODEC_VERSION_MAJOR  62\n#define LIBAVUTIL_VERSION_MAJOR  60"
   }
  ],
  "findings": [
@@ -52,16 +49,16 @@
    "severity": "minor",
    "file": "tests/unit/test_ffmpeg_headers.cpp",
    "line": 16,
-   "description": "回归用例只比较 avcodec/avutil 的主版本号。如果头文件和静态库主版本相同、次版本不同(例如 Homebrew 和预编译包同为 FFmpeg 8 的不同小版本)，这两个用例查不出头文件串用，只能靠 CodedBitstreamTest 这类行为用例间接发现。本次问题的场景(62/60 对 63/61)能被这两个用例检出。",
-   "evidence": "本机实测：Homebrew 头文件 LIBAVCODEC_VERSION_MAJOR 62、LIBAVUTIL_VERSION_MAJOR 60，预编译包分别为 63、61。探测 verify_probe/test_probe_pr.py::test_prefix_order_mismatches_and_fixed_order_matches 按修复前的顺序(/opt/homebrew/include 在前)编译并链接预编译静态库，输出 '0 0'(两项都不一致)；按修复后的顺序编译后返回 0，说明这两个用例在修复前确实会失败。"
+   "description": "回归用例只在本机装有 Homebrew FFmpeg 时有区分力；远端 CI 机器上没有 /opt/homebrew/include 下的 FFmpeg 头文件，用例总是通过，FI-003 也要人工执行。以后有人改回原来的 include 顺序，远端 CI 发现不了。",
+   "evidence": "预编译 FFmpeg 头文件 LIBAVCODEC_VERSION_MAJOR 63 / LIBAVUTIL_VERSION_MAJOR 61，Homebrew 为 62 / 60；改动前的顺序下 EXPECT_EQ 会失败，改动后 make ci-local 输出 FfmpegHeadersTest 两项 OK。test_cases/regression/ffmpeg-include-order.md 已说明 FI-003 靠本机校验，可接受。"
   },
   {
    "severity": "minor",
    "file": "cmake/compile_definitions/common.cmake",
    "line": 225,
-   "description": "AGENTS.md 10.2 要求每处上游文件改动都登记到对应模块文档，现有唯一的模块文档 docs/modules/macos-capture.md 没有记录这次 common.cmake 的改动。改动目前只写在 test_cases/regression/ffmpeg-include-order.md 和提交信息里，下次同步上游时逐项核对容易漏掉。",
-   "evidence": "grep -rn 'common.cmake' docs/modules 没有任何结果；test_cases/regression/ffmpeg-include-order.md 第 6 行写有'上游文件改动：cmake/compile_definitions/common.cmake ...'"
+   "description": "删掉上游注释 'has to be the last...'，改为把 Boost 单独追加到最后；行为更符合上游本意，英文注释符合 10.4 节，向上游提交时建议在 PR 里说明 BEFORE 会反转参数顺序。",
+   "evidence": "verify_probe/test_probe_pr.py 用 CMake 4.5.1 实测：include_directories(BEFORE SYSTEM /ffmpeg /boost) 展开为 '-isystem /boost -isystem /ffmpeg'；PR 写法展开为 '-isystem /ffmpeg -isystem /miniupnp -isystem /boost'；cmake-build-ci/build.ninja 中预编译 FFmpeg include 是第一项 -isystem，/opt/homebrew/include 在其后。"
   }
  ],
- "created_at": "2026-12-06T20:52:41Z"
+ "created_at": "2026-12-06T21:08:53Z"
 }
