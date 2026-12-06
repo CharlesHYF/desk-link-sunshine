@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# 运行 Web 界面单元测试，并在 macOS 上构建 Sunshine 后运行原生单元测试 test_sunshine
+# 运行 Web 界面与校验脚本单元测试，并在 macOS 上构建 Sunshine 后运行原生单元测试 test_sunshine
 # 创建日期：2026-12-05
-# 修改日期：2026-12-05
+# 修改日期：2026-12-07
 
 set -euo pipefail
 
@@ -23,6 +23,13 @@ run_web_tests() {
 	fi
 
 	npm test
+}
+
+# 运行独立验证证据校验脚本的 Python 单元测试
+run_script_tests() {
+	echo "=== 校验脚本单元测试(unittest) ==="
+
+	python3 -m unittest discover -s tests/scripts -p "test_*.py"
 }
 
 # 按上游 ci-macos.yml 的参数配置并构建，再运行 test_sunshine
@@ -84,6 +91,7 @@ run_native_tests() {
 }
 
 run_web_tests
+run_script_tests
 run_native_tests
 
-echo "[OK] 测试执行完毕(Web 界面单元测试 + macOS 原生单元测试)。"
+echo "[OK] 测试执行完毕(Web 界面、校验脚本与 macOS 原生单元测试)。"
