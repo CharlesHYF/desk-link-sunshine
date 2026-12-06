@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 在本机复现 GitHub CI 的规范校验、提交信息扫描与 macOS 构建测试，CI 各 job 也调用本脚本的对应步骤
 # 创建日期：2026-12-05
-# 修改日期：2026-12-05
+# 修改日期：2026-12-07
 
 set -uo pipefail
 
@@ -68,6 +68,12 @@ check_workflows() {
 	fi
 
 	return "${status}"
+}
+
+# 仅执行 workflow 清单检查，供单元测试与本地快速排查使用
+run_workflows() {
+	echo "=== workflow 清单检查 ==="
+	check_workflows
 }
 
 # 规范校验：只查本分支相对已合入上游提交的改动，同步上游带来的上游文件不计入
@@ -154,7 +160,7 @@ run_step() {
 STEP="${1:-all}"
 
 case "${STEP}" in
-	lint | commit_scan | test)
+	lint | commit_scan | test | workflows)
 		run_step "${STEP}"
 		;;
 	all)
@@ -164,7 +170,7 @@ case "${STEP}" in
 		echo "[OK] 本地 CI 全部通过，可以推送。"
 		;;
 	*)
-		echo "用法: ci-local.sh [lint|commit_scan|test|all]"
+		echo "用法: ci-local.sh [lint|commit_scan|test|workflows|all]"
 		exit 2
 		;;
 esac

@@ -39,6 +39,13 @@ run_script_tests() {
 	python3 -m unittest discover -s tests/scripts -p "test_*.py"
 }
 
+# 运行 workflow 清单检查的 shell 自测
+run_workflow_inventory_tests() {
+	echo "=== workflow 清单检查自测(shell) ==="
+
+	bash tests/scripts/test_workflow_inventory.sh
+}
+
 # 按上游 ci-macos.yml 的参数配置并构建，再运行 test_sunshine
 run_native_tests() {
 	echo "=== macOS 原生构建与单元测试(test_sunshine) ==="
@@ -100,6 +107,7 @@ run_native_tests() {
 init_submodules
 run_web_tests
 run_script_tests
+run_workflow_inventory_tests
 run_native_tests
 
 echo "[OK] 测试执行完毕(Web 界面、校验脚本与 macOS 原生单元测试)。"
