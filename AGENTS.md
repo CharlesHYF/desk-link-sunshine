@@ -255,7 +255,7 @@ make check       # 仅跑测试：Vitest + macOS 原生构建(cmake-build-ci/) +
 - `scripts/test.sh`(即 `make check`)：先跑 Web 界面 Vitest(`npm test`)，再按上游 `ci-macos.yml` 的参数用 Ninja 配置并构建到 `cmake-build-ci/`(`BUILD_DOCS=OFF`、`BUILD_TESTS=ON`、`BUILD_WERROR=ON`、Release，装了 ccache 时自动启用)，最后运行 `cmake-build-ci/tests/test_sunshine`。
 - 本机首次全量配置与构建约 5 分钟(10 核 Apple Silicon，含下载上游预编译 FFmpeg)，之后靠 Ninja 增量构建与 ccache 缩短。
 - `test_sunshine` 的托盘截图用例需要屏幕录制权限：CI 用 LizardByte/tray 的 `configure-macos-screen-recording` action 配置，本机首次运行时按系统提示授权终端。
-- 本机装有 Homebrew `ffmpeg` 时，`/opt/homebrew/include` 里的 FFmpeg 头文件会先于上游预编译 FFmpeg 的头文件被引用(Boost 等依赖带入该目录)，头文件与静态库版本不一致，`test_cbs` 的 HEVC 用例会失败。`scripts/test.sh` 检测到这种情况会直接失败并提示：构建前 `brew unlink ffmpeg`，构建后 `brew link ffmpeg` 恢复。不允许用过滤用例绕过。
+- 本机装有 Homebrew `ffmpeg` 也可以直接构建：`cmake/compile_definitions/common.cmake` 把 Boost 的 include 目录放在预编译 FFmpeg 目录之后，回归用例 `tests/unit/test_ffmpeg_headers.cpp` 校验头文件与静态库主版本一致。
 
 ### 10.4 上游代码约定(修改上游文件时遵守，摘自上游 AGENTS.md)
 - C/C++/Objective-C++ 遵循 `.clang-format`；改完原生代码后执行 `uv sync --locked` 与 `uv run --locked lb-update-clang-format`，只保留与本次改动相关的格式变化，禁止整仓格式化。

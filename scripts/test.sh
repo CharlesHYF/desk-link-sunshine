@@ -55,13 +55,6 @@ run_native_tests() {
 		exit 1
 	fi
 
-	# Homebrew 的 FFmpeg 头文件会先于上游预编译 FFmpeg 被引用，头文件与静态库版本不一致导致 test_cbs 失败
-	if [ -d "$(brew --prefix)/include/libavcodec" ]; then
-		echo "[NG] 检测到 Homebrew FFmpeg 头文件 $(brew --prefix)/include/libavcodec，会遮住上游预编译 FFmpeg 的头文件。"
-		echo "     先执行 brew unlink ffmpeg 再构建，构建完成后用 brew link ffmpeg 恢复。"
-		exit 1
-	fi
-
 	local icu4c_root openssl_root opus_root qtbase_root qtsvg_root
 	icu4c_root="$(brew --prefix icu4c@78)"
 	openssl_root="$(brew --prefix openssl@4)"
