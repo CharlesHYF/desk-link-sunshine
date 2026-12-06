@@ -1,0 +1,133 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "1f70f376d1d39d39a014fac29904b081191018fa",
+ "base_sha": "90a05dcaacaf5cc060d2fd9757096e6f031044dd",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:b12e0dab-a205-4f74-a575-c601b3504bf8",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:project-foundation:T1:1f70f376d1d3",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 2,
+  "output_sha256": "970b77fe7e2f478073937e63b9cca470adad2c91e32b320c227c06d3cc8e570a",
+  "output_tail": "\nCMake Error at tests/CMakeLists.txt:20 (add_subdirectory):\n  add_subdirectory given source\n  \"/Library/CodeProject/desk-link-sunshine/.charles-coding/wt/project-foundation/_review-T1-verify-1-1f70f376/third-party/lizardbyte-common/third-party/googletest\"\n  which is not an existing directory.\n\n\nmake: *** [ci-local] Error 1"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 90a05dcaacaf5cc060d2fd9757096e6f031044dd..1f70f376d1d39d39a014fac29904b081191018fa | tail -80; git log --format='%H %an %s%n%b' -3",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "70ce88dd5497361923836ca685fe0690a55a19bf6f59ed20375b804b22e766b9",
+   "output_tail": "ci-web.yml ci-windows.yml ci.yml localize.yml publish-artifacts.yml\npublish-screenshots.yml\n\n保留 ci-macos.yml：它只有 workflow_call 触发且已没有调用方，不会运行；\ntests/CMakeLists.txt 与 test_boost_version_consistency.cpp 读取该文件。\n\n90a05dcaacaf5cc060d2fd9757096e6f031044dd renovate[bot] chore(deps): update actions/setup-node action to v7.2.0 (#6224)\nCo-authored-by: renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>"
+  },
+  {
+   "cmd": "make ci-local > /tmp/verify_t1_ci_local.log 2>&1; echo \"EXIT=$?\" >> /tmp/verify_t1_ci_local.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "git submodule status --recursive | head -20; ls third-party/lizardbyte-common | head; ls ../ 2>/dev/null | head",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git submodule update --init --recursive 2>&1 | tail -5; git submodule status --recursive | head",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make ci-local > /tmp/verify_t1_ci_local2.log 2>&1; echo \"EXIT=$?\" >> /tmp/verify_t1_ci_local2.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "until grep -q '^EXIT=' /tmp/verify_t1_ci_local2.log; do sleep 10; done; grep -E '^EXIT=|PASSED|FAILED|\\[NG\\]|\\[OK\\]' /tmp/verify_t1_ci_local2.log | tail -12",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "sed -n 1,30p /tmp/verify_t1_ci_local.log; git status --short | head",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 -m unittest verify_probe.test_probe_verify -v 2>&1 | tail -6",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "3e44a6ae0ffd7c837821d13a218ec07ee4100b992e7b328d2e3875ceb26b4fbf",
+   "output_tail": "test_task_merge_without_note_is_reported (verify_probe.test_probe_verify.ProbeRepoTest.test_task_merge_without_note_is_reported) ... ok\n\n----------------------------------------------------------------------\nRan 8 tests in 1.730s\n\nOK"
+  },
+  {
+   "cmd": "which -a python3; python3 --version; /usr/bin/python3 --version 2>&1; /usr/bin/python3 -m unittest discover -s tests/scripts -p \"test_*.py\" 2>&1 | tail -8",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "scripts/test.sh",
+   "line": 36,
+   "description": "run_native_tests 没有初始化或检查 git submodule。在只做了普通 checkout、没拉子模块的工作区里执行 make ci-local 时，CMake 只报 googletest 目录不存在，看不出原因是子模块没初始化。AGENTS.md 10.3 也没把 git submodule update --init --recursive 列为前置步骤。CI 的 checkout 写了 submodules: recursive，所以远端不受影响。",
+   "evidence": "第一次运行 make ci-local 退出码为 2：CMake Error at tests/CMakeLists.txt:20 (add_subdirectory): add_subdirectory given source .../third-party/lizardbyte-common/third-party/googletest which is not an existing directory。执行 git submodule update --init --recursive 后再跑一次，EXIT=0。"
+  },
+  {
+   "severity": "minor",
+   "file": ".github/scripts/check_verification.py",
+   "line": 24,
+   "description": "read_note 的返回注解 dict[str, Any] | None 在函数定义时就会求值，需要 Python 3.10 及以上；文件里没有 from __future__ import annotations。macOS 自带的 /usr/bin/python3 是 3.9.6，本机 PATH 上如果没有更新的 Python，scripts/test.sh 的 run_script_tests 会直接失败。AGENTS.md 10.3 的依赖清单里没有写 Python 版本要求。",
+   "evidence": "/usr/bin/python3 -m unittest discover -s tests/scripts -p \"test_*.py\" 报错 TypeError: unsupported operand type(s) for |: 'types.GenericAlias' and 'NoneType'，结果为 FAILED (errors=1)。"
+  },
+  {
+   "severity": "minor",
+   "file": ".github/scripts/check_verification.py",
+   "line": 105,
+   "description": "合并条件要求验证者是非作者、且换了模型的 agent，但这个脚本只比较 agent_id 是否不同，不校验模型。revert 分支(check_revert)连作者和验证者是否相同都不检查。所以同一模型做的验证，以及作者自己做的 revert 验证，都能通过 independent-verification。",
+   "evidence": "探测用例 verify_probe/test_probe_verify.py 的 test_same_model_verifier_is_not_detected：author 与 verifier 的 model 都是 claude-opus-5-5，problems 为空。test_revert_with_same_author_and_verifier：作者与验证者都是 same-agent，problems 为空。两个用例都通过，说明这两种情况都没被拦下。"
+  },
+  {
+   "severity": "minor",
+   "file": "tests/scripts/test_check_verification.py",
+   "line": 195,
+   "description": "单元测试只覆盖了 check_pr 的 task-verifier 分支，没覆盖 pr-reviewer 集成分支：merge: 子任务证据、sync: 合并、直接提交拦截、审查者与作者是同一 agent 这几种情况都没测；revert-verifier 的精确逆校验也没测。这几段是合并条件的主路径，坏了不会有测试失败。",
+   "evidence": "补写的探测用例 test_pr_reviewer_path_passes、test_pr_reviewer_same_as_task_author_is_reported、test_direct_commit_on_integration_branch_is_reported、test_exact_revert_passes、test_inexact_revert_is_reported 全部通过(Ran 8 tests OK)，当前行为正确，但现有测试文件里没有对应用例。"
+  },
+  {
+   "severity": "minor",
+   "file": ".github/scripts/check_verification.py",
+   "line": 29,
+   "description": "AGENTS.md 第 5 节要求完整代码块与相邻的同级语句之间空一行，这个文件多处没有空行：29-31 行的 if 块后面紧跟 try，41-58 行的 if 块连续排列。测试文件 147-150 行的 for 块后面也紧跟 os.chdir。另外 proc、ci 这类缩写变量名不够见名知义。scripts/check.sh 不检查这几项，所以 lint 没有拦下。",
+   "evidence": "直接阅读源码：check_verification.py 29-34 行与 41-60 行、tests/scripts/test_check_verification.py 147-150 行。"
+  },
+  {
+   "severity": "minor",
+   "file": ".github/workflows/independent-verification.yml",
+   "line": 2,
+   "description": "independent-verification.yml 与 check_verification.py 都是 2026-12-05 才在本仓库新建的，文件头的创建日期却写成 2026-12-01(check_verification.py 的修改日期写成 2026-12-02)，用的是 charles-coding 模板的日期，与本仓库的实际创建时间不符。",
+   "evidence": "git log 显示这两个文件由 1f05feb0(2026-12-05 接入提交)新增，文件头却写着 创建日期：2026-12-01。"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/macos-capture.md",
+   "line": 3,
+   "description": "AGENTS.md 8.1 要求一个任务交付时整理为一个 commit，T1 却拆成了 1f05feb0 和 1f70f376 两个提交。另外模块文档的负责人写成 Claude Opus 5.5，与禁止 AI 署名的要求有冲突风险，建议改为项目负责人。",
+   "evidence": "git log -3 显示两个提交都属于 T1；docs/modules/macos-capture.md:3 写着 负责人：Claude Opus 5.5。"
+  }
+ ],
+ "created_at": "2026-12-06T18:34:43Z"
+}
