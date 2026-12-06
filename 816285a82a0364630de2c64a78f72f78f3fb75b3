@@ -1,0 +1,101 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "816285a82a0364630de2c64a78f72f78f3fb75b3",
+ "base_sha": "90a05dcaacaf5cc060d2fd9757096e6f031044dd",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:af956894-c9cb-4e99-9dd7-e42eab78dbb9",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:project-foundation:T1:6da754afb130"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "56fc1c01b18d8a03a3bd85e8aff6f0120b1e2f30c089fc65acc1501c59077bc0",
+  "output_tail": "x265 [info]: b-pyramid / weightp / weightb       : 0 / 0 / 0\nx265 [info]: References / ref-limit  cu / depth  : 1 / off / off\nx265 [info]: Rate Control / qCompress            : CRF-28.0 / 0.60\nx265 [info]: tools: rd=2 psy-rd=2.00 early-skip rskip mode=1 tmvp fast-intra\nx265 [info]: tools: strong-intra-smoothing deblock\nx265 [info]: frame I:      1, Avg QP:25.09  kb/s: 19.92   \n\nencoded 1 frames in 0.00s (288.77 fps), 19.92 kb/s, Avg QP:25.09"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local > /tmp/pr-review-1-a1-ci-local.log 2>&1; echo \"exit=$?\" >> /tmp/pr-review-1-a1-ci-local.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "python3 -m unittest verify_probe/test_probe_pr.py -v",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "648c024cebfa798e30d7bb09f9f71af87047b86df198efb8c5facc1cee57c0f1",
+   "output_tail": "test_flow_style_extra_trigger_is_blocked (verify_probe.test_probe_pr.InventoryProbeTest.test_flow_style_extra_trigger_is_blocked) ... ok\ntest_unlisted_triggers_pass_inventory (verify_probe.test_probe_pr.InventoryProbeTest.test_unlisted_triggers_pass_inventory) ... ok\ntest_yaml_extension_is_blocked (verify_probe.test_probe_pr.InventoryProbeTest.test_yaml_extension_is_blocked) ... ok\n\n----------------------------------------------------------------------\nRan 6 tests in 0.309s\n\nOK"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "scripts/ci-local.sh",
+   "line": 68,
+   "description": "workflow 清单检查只拦截 7 种触发方式(push/pull_request/pull_request_target/schedule/workflow_dispatch/workflow_run/release)。ci-macos.yml 在 workflow_call 之外再加 merge_group、repository_dispatch、issue_comment、pull_request_review、check_suite 等触发时，检查仍然通过。同步上游时如果上游给 ci-macos.yml 加了这类触发，这个 workflow 会在本 fork 上运行，而检查发现不了。建议改成白名单：on 下只允许 workflow_call 一个键。",
+   "evidence": "verify_probe/test_probe_pr.py::test_unlisted_triggers_pass_inventory 实跑输出：未被拦截的 ci-macos.yml 触发方式: ['merge_group', 'repository_dispatch', 'issue_comment', 'pull_request_review', 'check_suite']；scripts/ci-local.sh:68 的正则只列了 7 种事件。另外已验证：流式写法 on: [workflow_call, push] 和清单外的 .yaml 文件都会被拦截。"
+  },
+  {
+   "severity": "minor",
+   "file": ".github/scripts/check_verification.py",
+   "line": 24,
+   "description": "脚本用了 PEP 604 写法的类型注解 dict[str, Any] | None，至少需要 Python 3.10。macOS 自带的 /usr/bin/python3 是 3.9.6，加载脚本时直接抛 TypeError，所以只装了 Xcode CLT Python 的机器上，scripts/test.sh 的 run_script_tests 会失败。verify.yml 的 test job 没有 setup-python，只能依赖 runner 上默认的 python3 版本。建议在文件头部加 from __future__ import annotations，或在 test job 里固定 Python 版本。",
+   "evidence": "verify_probe/test_probe_pr.py::test_script_fails_to_import_on_system_python39 用 /usr/bin/python3 (Python 3.9.6) 执行脚本，输出 TypeError: unsupported operand type(s) for |: 'types.GenericAlias' and 'NoneType'；verify.yml 的 test job 里没有 actions/setup-python。"
+  },
+  {
+   "severity": "minor",
+   "file": ".github/scripts/check_verification.py",
+   "line": 48,
+   "description": "check_common 判断 CI 退出码用的是 ci.get('exit_code') != 0。因为 Python 里 False == 0，证据写成 \"exit_code\": false 也能通过。另外 commands 字段为 null 时，for 循环直接抛 TypeError，脚本退出但没有给出 [NG] 说明，这种情况属于安全一侧的失败，只是不好排查。建议先用 isinstance(..., int) and not isinstance(..., bool) 校验类型，并对 commands/findings 的 null 做 or [] 处理。",
+   "evidence": "verify_probe/test_probe_pr.py::test_boolean_false_exit_code_is_accepted(exit_code=False 时 problems 为空)和 test_null_commands_raise_type_error(commands=None 时抛 TypeError)均实跑通过。"
+  },
+  {
+   "severity": "minor",
+   "file": ".github/scripts/check_verification.py",
+   "line": 95,
+   "description": "AGENTS.md 第 0 节要求合并前由\"非作者且换模型的 agent\"独立验证，但证据校验只比较 author/verifier 的 agent_id，不校验模型是否不同。\"换模型\"这一条目前只能靠编排引擎保证，required check 拦不住同模型的验证。",
+   "evidence": "在 check_verification.py 与 tests/scripts/test_check_verification.py 中 grep -i model 无任何匹配；check_pr 只比较 agent_id(check_verification.py:113-115、145-149)。"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/macos-capture.md",
+   "line": 3,
+   "description": "模块文档的负责人写成了 \"Claude Opus 5.5\"。AGENTS.md 第 0 节禁止 AI 署名，按 10.5 节合并也应由项目负责人决定。负责人应写人类负责人，不要写 AI 模型。",
+   "evidence": "docs/modules/macos-capture.md:3 原文：> 负责人：Claude Opus 5.5"
+  },
+  {
+   "severity": "minor",
+   "file": "AGENTS.md",
+   "line": 1,
+   "description": "同一个任务 T1 分成 4 个提交合入(chore 接入、test 补测试、fix 子模块、test 补自测)，再通过 merge: T1 合并。这与 AGENTS.md 8.1 节以及规范要点第 8 条\"一个任务交付时整理为一个 commit\"不符。",
+   "evidence": "git log 90a05dca..816285a8 显示 1f05feb0、1f70f376、22fefb2e、6da754af 四个提交，加上合并提交 816285a8。"
+  },
+  {
+   "severity": "minor",
+   "file": "tests/scripts/test_test_script_submodules.py",
+   "line": 40,
+   "description": "子模块回归测试只用正则检查 test.sh 文本里有没有某条命令、调用顺序对不对，不会真的在一个没有子模块的新 worktree 里验证 CMake 配置能成功。命令换一种写法(比如加 --jobs 参数)测试就会误报失败；命令写对了但实际不生效，测试也发现不了。",
+   "evidence": "test_script_initializes_submodule_recursively 用 assertRegex 匹配脚本文本；test_submodules_are_initialized_before_native_build 用 rfind 比较字符串位置。"
+  },
+  {
+   "severity": "minor",
+   "file": ".github/workflows/verify.yml",
+   "line": 1,
+   "description": "验收条件\"GitHub CI 全绿\"未确认：AGENTS.md 10.5 写明本 fork 的 GitHub Actions 处于禁用状态，本次审查也没能查询远端运行记录(gh api 调用被拒绝)。远端只能在项目负责人启用 Actions 后再确认。",
+   "evidence": "AGENTS.md 10.5 节：GitHub Actions 在本 fork 上目前处于禁用状态；本次 gh api 调用被权限拒绝。"
+  }
+ ],
+ "created_at": "2026-12-06T19:20:46Z"
+}
