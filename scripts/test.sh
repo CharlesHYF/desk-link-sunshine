@@ -14,6 +14,13 @@ BUILD_DIR="${SUNSHINE_BUILD_DIR:-cmake-build-ci}"
 # 与上游 ci-macos.yml 一致：预编译依赖要求的最低 macOS 版本
 export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-15.0}"
 
+# 初始化原生构建依赖的 lizardbyte-common 子模块(含 googletest)，新克隆或新 worktree 默认不含子模块内容
+init_submodules() {
+	echo "=== 初始化子模块 ==="
+
+	git submodule update --init --recursive third-party/lizardbyte-common
+}
+
 # 安装 npm 依赖并运行 Vitest；锁文件未变化时跳过重复安装
 run_web_tests() {
 	echo "=== Web 界面单元测试(Vitest) ==="
@@ -90,6 +97,7 @@ run_native_tests() {
 	(cd "${BUILD_DIR}/tests" && ./test_sunshine --gtest_color=yes --gtest_output=xml:test_results.xml)
 }
 
+init_submodules
 run_web_tests
 run_script_tests
 run_native_tests
