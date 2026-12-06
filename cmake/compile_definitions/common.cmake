@@ -220,8 +220,11 @@ include_directories(
         ${OPENSSL_INCLUDE_DIR}
         ${Opus_INCLUDE_DIR}
         ${FFMPEG_INCLUDE_DIRS}
-        ${Boost_INCLUDE_DIRS}  # has to be the last, or we get runtime error on macOS ffmpeg encoder
 )
+
+# Appended after the BEFORE list above, because BEFORE reverses the argument order and would put Boost
+# (e.g. /opt/homebrew/include with a Homebrew FFmpeg) ahead of the prepared FFmpeg headers.
+include_directories(SYSTEM ${Boost_INCLUDE_DIRS})
 
 if(NOT APPLE)
     include_directories(BEFORE SYSTEM "${NV_CODEC_HEADERS_13_1_INCLUDE_DIR}")
