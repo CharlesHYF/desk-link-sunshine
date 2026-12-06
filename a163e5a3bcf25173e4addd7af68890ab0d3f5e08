@@ -6,7 +6,7 @@
  "base_sha": "4025cbc7cbd96852b9ad95b6c2e136df82c3ac70",
  "verdict": "pass",
  "verifier": {
-  "agent_id": "pr-reviewer:5247bb02-2049-44e8-aca8-a2531f69e1b4",
+  "agent_id": "pr-reviewer:710e7450-6f75-4d86-8c85-a4ed915cd952",
   "model": "opus"
  },
  "author": {
@@ -18,12 +18,12 @@
  "ci": {
   "cmd": "make ci-local",
   "exit_code": 0,
-  "output_sha256": "a3bf0acfee36c7812913de2bf5ca0a70f196eb488a4ce02b16ea8e94616b9deb",
-  "output_tail": "x265 [info]: b-pyramid / weightp / weightb       : 0 / 0 / 0\nx265 [info]: References / ref-limit  cu / depth  : 1 / off / off\nx265 [info]: Rate Control / qCompress            : CRF-28.0 / 0.60\nx265 [info]: tools: rd=2 psy-rd=2.00 early-skip rskip mode=1 tmvp fast-intra\nx265 [info]: tools: strong-intra-smoothing deblock\nx265 [info]: frame I:      1, Avg QP:25.09  kb/s: 19.92   \n\nencoded 1 frames in 0.00s (230.79 fps), 19.92 kb/s, Avg QP:25.09"
+  "output_sha256": "efffb6ca936fdf8bdd15fd62dbfd0f8de38aa01a6febc36af6c5f8f612c543af",
+  "output_tail": "x265 [info]: b-pyramid / weightp / weightb       : 0 / 0 / 0\nx265 [info]: References / ref-limit  cu / depth  : 1 / off / off\nx265 [info]: Rate Control / qCompress            : CRF-28.0 / 0.60\nx265 [info]: tools: rd=2 psy-rd=2.00 early-skip rskip mode=1 tmvp fast-intra\nx265 [info]: tools: strong-intra-smoothing deblock\nx265 [info]: frame I:      1, Avg QP:25.09  kb/s: 19.92   \n\nencoded 1 frames in 0.00s (280.11 fps), 19.92 kb/s, Avg QP:25.09"
  },
  "commands": [
   {
-   "cmd": "git diff 4025cbc7cbd96852b9ad95b6c2e136df82c3ac70..a163e5a3bcf25173e4addd7af68890ab0d3f5e08; git log --oneline -3 --graph a163e5a3",
+   "cmd": "git diff 4025cbc7cbd96852b9ad95b6c2e136df82c3ac70..a163e5a3bcf25173e4addd7af68890ab0d3f5e08; git log -3 --graph --oneline a163e5a3",
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
@@ -31,7 +31,12 @@
    "output_tail": "+TEST(FfmpegHeadersTest, AvutilHeaderMatchesLinkedLibraryMajorVersion) {\n+  EXPECT_EQ(AV_VERSION_MAJOR(avutil_version()), LIBAVUTIL_VERSION_MAJOR);\n+}\n*   a163e5a3 merge: T1 自带 FFmpeg 头文件优先于系统目录\n|\\  \n| * e5c4f37d fix(build): 预编译 FFmpeg 头文件优先于 Homebrew 目录\n|/  \n* 4025cbc7 feat(project-foundation): 接入 charles-coding 规范与 macOS CI (#1)"
   },
   {
-   "cmd": "make ci-local > /tmp/review-pr3-a1-ci-local.log 2>&1; echo \"EXIT=$?\" >> /tmp/review-pr3-a1-ci-local.log",
+   "cmd": "brew link ffmpeg 2>&1 | tail -3; ls -d /opt/homebrew/include/libavcodec; grep 'define LIBAVCODEC_VERSION_MAJOR' /opt/homebrew/include/libavcodec/version_major.h; ls cmake-build-ci | head; git status --short | head",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make ci-local > /tmp/review4a1-ci-local.log 2>&1; echo \"EXIT=$?\" >> /tmp/review4a1-ci-local.log",
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
@@ -39,29 +44,27 @@
    "output_tail": ""
   },
   {
-   "cmd": "python3 verify_probe/test_probe_pr.py 2>&1 | tail -30",
+   "cmd": "python3 verify_probe/test_probe_pr.py 2>&1 | tail -15",
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "a7a12f54e29fb024939270ec7e637a56e051268e287b514d63a31b0a93c73bb5",
-   "output_tail": "OK\nbase order: ['boost', 'ffmpeg', 'third_party', 'miniupnp', 'main.cpp']\npr order: ['ffmpeg', 'third_party', 'miniupnp', 'boost', 'main.cpp']\ntests/unit/test_ffmpeg_headers.cpp ffmpeg 12 homebrew 30\nsrc/video.cpp ffmpeg 9 homebrew 27\nsrc/cbs.cpp ffmpeg 9 homebrew 27\nhomebrew rc 1 63 62 \nprebuilt rc 0 63 63 "
+   "output_sha256": "0970c613084241eb067a76e44cf1561b4595cb089019a09db294cbb6a827503f",
+   "output_tail": "test_current_order_matches_library (__main__.FfmpegIncludeOrderProbe.test_current_order_matches_library) ... skipped 'Homebrew FFmpeg 未 link，无法复现'\ntest_current_order_puts_prepared_ffmpeg_before_homebrew (__main__.FfmpegIncludeOrderProbe.test_current_order_puts_prepared_ffmpeg_before_homebrew) ... skipped 'Homebrew FFmpeg 未 link，无法复现'\ntest_old_order_mismatches_library (__main__.FfmpegIncludeOrderProbe.test_old_order_mismatches_library) ... skipped 'Homebrew FFmpeg 未 link，无法复现'\n\n----------------------------------------------------------------------\nRan 3 tests in 0.000s\n\nOK (skipped=3)"
+  },
+  {
+   "cmd": "brew unlink ffmpeg 2>&1 | tail -1; ls -d /opt/homebrew/include/libavcodec 2>&1",
+   "claimed_exit": 1,
+   "replayed": false
   }
  ],
  "findings": [
   {
    "severity": "minor",
-   "file": "cmake/compile_definitions/common.cmake",
-   "line": 227,
-   "description": "把 Boost 移到单独的追加调用后，所有平台上 Boost include 目录都从实际第一位挪到了最后，排在先前追加的 SYSTEM 目录之后（如 macOS 的 miniupnpc 和 tpcircularbuffer，以及 Linux/Windows 上各平台 cmake 追加的目录）。这符合上游原注释\"has to be the last\"的意图，但也改变了 Linux/Windows 的头文件搜索顺序，而本分支 CI 只覆盖 macOS。向上游提交时，应在 PR 说明里写清这一跨平台影响。",
-   "evidence": "探测用例 test_pr_layout_puts_ffmpeg_before_boost 的实际输出：pr order: ['ffmpeg', 'third_party', 'miniupnp', 'boost', 'main.cpp']；基线写法的输出：base order: ['boost', 'ffmpeg', 'third_party', 'miniupnp', 'main.cpp']（证实 BEFORE 会反转参数顺序，根因成立）"
-  },
-  {
-   "severity": "minor",
    "file": "tests/unit/test_ffmpeg_headers.cpp",
-   "line": 1,
-   "description": "本机没有 clang-format，新增测试文件未按 AGENTS.md 10.4 的要求跑 lb-update-clang-format 核对格式。肉眼看缩进和 include 分组符合上游风格，但格式检查本身未验证。",
-   "evidence": "命令 command -v clang-format 没有输出，rc=1"
+   "line": 17,
+   "description": "回归用例只比较主版本（AV_VERSION_MAJOR），如果 Homebrew FFmpeg 与预编译 FFmpeg 主版本相同、次版本不同（头文件比库新），头文件被替换的问题就测不出来。建议改为比较完整版本号：EXPECT_EQ(avcodec_version(), LIBAVCODEC_VERSION_INT)，avutil 同理。头文件和库都来自同一份预编译产物，这个更严格的断言依然成立。这一条不影响本次验收：本机 Homebrew FFmpeg 8.1.2 的 libavcodec 主版本是 62，预编译库是 63，现有用例能拦住。",
+   "evidence": "/opt/homebrew/include/libavcodec/version_major.h 中为 #define LIBAVCODEC_VERSION_MAJOR 62，cmake-build-ci/_deps/ffmpeg-v2026.1017.131201/ffmpeg/include/libavcodec/version_major.h 中为 63。探测用例 test_old_order_mismatches_library 按修复前的顺序（/opt/homebrew/include 排在所有 -isystem 最前）编译并链接预编译 libavcodec.a，结果主版本不一致（断言通过），说明当前用例对本次问题有效，但对同主版本内的差异无效。"
   }
  ],
- "created_at": "2026-12-06T21:19:36Z"
+ "created_at": "2026-12-06T21:30:11Z"
 }
