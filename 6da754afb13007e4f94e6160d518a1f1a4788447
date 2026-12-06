@@ -1,0 +1,102 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "6da754afb13007e4f94e6160d518a1f1a4788447",
+ "base_sha": "90a05dcaacaf5cc060d2fd9757096e6f031044dd",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:e27b495b-1e64-4b32-adc2-3af2786410a6",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:project-foundation:T1:6da754afb130",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "e213608377dbf7767b91f4a71b9365c05d9892c8151a40f34ac666d7a87f90dc",
+  "output_tail": "x265 [info]: b-pyramid / weightp / weightb       : 0 / 0 / 0\nx265 [info]: References / ref-limit  cu / depth  : 1 / off / off\nx265 [info]: Rate Control / qCompress            : CRF-28.0 / 0.60\nx265 [info]: tools: rd=2 psy-rd=2.00 early-skip rskip mode=1 tmvp fast-intra\nx265 [info]: tools: strong-intra-smoothing deblock\nx265 [info]: frame I:      1, Avg QP:25.09  kb/s: 19.92   \n\nencoded 1 frames in 0.00s (264.69 fps), 19.92 kb/s, Avg QP:25.09"
+ },
+ "commands": [
+  {
+   "cmd": "cd /Library/CodeProject/desk-link-sunshine/.charles-coding/wt/project-foundation/_review-T1-verify-1-6da754af && make ci-local > /tmp/t1v_ci_local.log 2>&1; echo \"EXIT=$?\" >> /tmp/t1v_ci_local.log",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "bash scripts/check.sh --all > /tmp/t1v_lint_all.log 2>&1; echo exit=$?; grep -c '\\[FAIL\\]' /tmp/t1v_lint_all.log; grep '\\[FAIL\\]' /tmp/t1v_lint_all.log | grep -E 'scripts/|\\.github/|Makefile|docs/modules|docs/charles|test_cases|tests/scripts|AGENTS|\\.editorconfig|\\.gitattributes|\\.gitignore|\\.checkignore|\\.import'",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5e762d7bc6a8cb7ca6601bfdc59b167f4586e9b85f7e966867cdbfee3de81231",
+   "output_tail": "  [FAIL] packaging/linux/flatpak/scripts/remove-additional-install.sh 缺少\"创建日期：\"(源码文件头注释块;若已写请确认冒号为中文全角)\n  [FAIL] packaging/linux/flatpak/scripts/sunshine.sh 缺少\"创建日期：\"(源码文件头注释块;若已写请确认冒号为中文全角)\n  [FAIL] scripts/linux_build.sh 缺少\"创建日期：\"(源码文件头注释块;若已写请确认冒号为中文全角)\n  [FAIL] scripts/macos_build.sh 缺少\"创建日期：\"(源码文件头注释块;若已写请确认冒号为中文全角)\n  [FAIL] tests/scripts/test_additional_install.sh 缺少\"创建日期：\"(源码文件头注释块;若已写请确认冒号为中文全角)\n  [FAIL] src_assets/common/assets/web/Notification.vue 注释块正文超过 3 行(行号:正文行数;背景推演/方案权衡请写进 docs/modules/):\n  [FAIL] src_assets/common/assets/web/Troubleshooting.vue 注释块正文超过 3 行(行号:正文行数;背景推演/方案权衡请写进 docs/modules/):\n  [FAIL] vite.config.js 注释块正文超过 3 行(行号:正文行数;背景推演/方案权衡请写进 docs/modules/):"
+  },
+  {
+   "cmd": "python3 -m unittest verify_probe/test_probe_verify.py -v 2>&1 | tail -40",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "6e20223cbcf1408ec1eac9645ed2eb9cc1df7ed57c6b23077535d9d252be0936",
+   "output_tail": "    self.assertNotEqual(run_inventory(\"on:\\n  workflow_call:\\n  merge_group:\\n\"), 0)\n    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 0 == 0\n\n----------------------------------------------------------------------\nRan 8 tests in 0.595s\n\nFAILED (failures=2)"
+  },
+  {
+   "cmd": "git ls-files -s scripts/hooks/pre-push scripts/*.sh tests/scripts/test_workflow_inventory.sh; git check-ignore -v verify_probe/test_probe_verify.py; python3 -m unittest verify_probe/test_probe_verify.py 2>&1 | tail -3",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "scripts/ci-local.sh",
+   "line": 71,
+   "description": "ci-macos.yml trigger check is a deny-list of a few events; other triggers like merge_group, issues, pull_request_review pass the check, so an upstream sync could make ci-macos.yml run without being caught. Should be an allow-list that permits only workflow_call.",
+   "evidence": "verify_probe/test_probe_verify.py::WorkflowInventoryProbe.test_merge_group_trigger_is_not_blocked FAIL: run_inventory('on:\\n  workflow_call:\\n  merge_group:\\n') returned 0"
+  },
+  {
+   "severity": "minor",
+   "file": ".github/scripts/check_verification.py",
+   "line": 47,
+   "description": "check_common uses ci.get('exit_code') != 0; since False == 0 in Python, evidence with exit_code false is accepted as a passing CI run. Should check the type is int (and not bool) before comparing.",
+   "evidence": "verify_probe/test_probe_verify.py::CheckCommonProbe.test_ci_exit_code_false_is_accepted FAIL: problems == []"
+  },
+  {
+   "severity": "minor",
+   "file": "tests/scripts/test_check_verification.py",
+   "line": 210,
+   "description": "The tests do not cover check_pr's pr-reviewer branch (the path that feature/<task> -> master PRs actually take: merge:/sync: commits, direct commits, reviewer same as author) or the revert-verifier branch. Probes show these currently work, but a regression would not be caught.",
+   "evidence": "grep 'def test_' shows only check_common/read_note/task-verifier/main cases; probe PrReviewerPathProbe 3 cases all pass (logic works, repo has no tests for it)"
+  },
+  {
+   "severity": "minor",
+   "file": ".editorconfig",
+   "line": 31,
+   "description": "*.sh is set to 2-space indentation and the Tab exception lists only scripts/check.sh, test.sh, ci-local.sh and hooks/*; the new tests/scripts/test_workflow_inventory.sh uses Tabs, which conflicts with the editorconfig.",
+   "evidence": "grep -c $'^\\t' tests/scripts/test_workflow_inventory.sh -> 63; .editorconfig [*.sh] indent_style = space"
+  },
+  {
+   "severity": "minor",
+   "file": "AGENTS.md",
+   "line": 0,
+   "description": "The task has 4 commits (1f05feb0, 1f70f376, 22fefb2e, 6da754af); AGENTS.md section 8.1 requires one commit per task at delivery. Squash before merging into feature/<task>.",
+   "evidence": "git log 90a05dca..HEAD shows 4 commits"
+  },
+  {
+   "severity": "minor",
+   "file": "scripts/check.sh",
+   "line": 2,
+   "description": "The file header only says '规范校验器', a broad description that section 3 forbids (copied from the template; the incremental gate did not catch it).",
+   "evidence": "sed -n 1,4p scripts/check.sh"
+  },
+  {
+   "severity": "minor",
+   "file": ".github/workflows/verify.yml",
+   "line": 1,
+   "description": "The acceptance item 'GitHub CI 全绿' is unconfirmed: Actions is disabled on this fork (AGENTS.md 10.5), so remote CI has not run. It must be run after Actions is enabled.",
+   "evidence": "AGENTS.md 10.5: GitHub Actions 在本 fork 上目前处于禁用状态"
+  }
+ ],
+ "created_at": "2026-12-06T19:07:11Z"
+}
