@@ -52,4 +52,4 @@
 测量控制端输入到被控端事件投递的耗时，检查高频鼠标移动时是否丢事件或合并过度。
 
 ## 与防窥模式的关系
-防窥模式路线 B(遮罩窗口)需要在 ScreenCaptureKit 的内容过滤里排除遮罩窗口，改动落在 `sc_capture.mm` 的过滤器组装处。路线选定后另写 `docs/modules/macos-privacy-mode.md`。
+防窥模式路线 B(遮罩窗口)需要在 ScreenCaptureKit 的内容过滤里排除遮罩窗口，改动落在 `sc_capture.mm` 的过滤器组装处。路线 B 已选定并实现最小版本，见 `docs/modules/macos-privacy.md`。

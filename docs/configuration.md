@@ -3278,6 +3278,54 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     </tr>
 </table>
 
+### desklink_privacy_mode
+
+<table>
+    <tr>
+        <td>Description</td>
+        <td colspan="2">
+            DeskLink privacy mode: covers the captured physical display with a full-screen black overlay and excludes the overlay from the capture, so the person at the host sees a notice while the remote user sees the real desktop.
+            @note{This option only applies when using macOS 14 or later with ScreenCaptureKit capture and the system tray enabled (the overlay is created on the main thread). Otherwise, including when capture falls back to AVFoundation, the stream continues without the overlay and an error is logged.}
+        </td>
+    </tr>
+    <tr>
+        <td>Default</td>
+        <td colspan="2">@code{}
+            disabled
+            @endcode</td>
+    </tr>
+    <tr>
+        <td>Example</td>
+        <td colspan="2">@code{}
+            desklink_privacy_mode = enabled
+            @endcode</td>
+    </tr>
+</table>
+
+### desklink_privacy_text
+
+<table>
+    <tr>
+        <td>Description</td>
+        <td colspan="2">
+            Notice text shown on the privacy overlay. An empty value uses the built-in text.
+            @note{This option only applies when using macOS and [desklink_privacy_mode](#desklink_privacy_mode) is enabled.}
+        </td>
+    </tr>
+    <tr>
+        <td>Default</td>
+        <td colspan="2">@code{}
+            (built-in text)
+            @endcode</td>
+    </tr>
+    <tr>
+        <td>Example</td>
+        <td colspan="2">@code{}
+            desklink_privacy_text = Remote session in progress
+            @endcode</td>
+    </tr>
+</table>
+
 ## VA-API Encoder
 
 ### vaapi_blbrc
