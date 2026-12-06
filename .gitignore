@@ -61,3 +61,19 @@ junit.xml
 *.pyc
 .venv/
 venv/
+
+# DeskLink 分支：编辑器临时文件、AI 工具残留、本地与 CI 编译缓存
+*.swp
+*.swo
+*~
+.superpower/
+.claude/
+.cursor/
+.codex/
+.agents/
+.opencode/
+.ccache/
+.cpm-cache/
+Thumbs.db
+Desktop.ini
+*.log

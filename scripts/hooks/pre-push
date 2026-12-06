@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# 推送前在本机跑完整本地 CI，远端 CI 失败前先在本机拦截
+# 创建日期：2026-12-05
+# 修改日期：2026-12-05
+
+set -uo pipefail
+
+# CI 环境不跑本地钩子，避免与流水线重复执行
+if [ -n "${CI:-}" ]; then
+	exit 0
+fi
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "${REPO_ROOT}" || exit 1
+
+# 推送任何分支都跑同一套检查：规范校验只查相对上游的改动，存量违规不阻塞
+echo "=== 推送前执行 make ci-local(规范校验、提交信息扫描、macOS 构建与单元测试) ==="
+
+if ! bash scripts/ci-local.sh; then
+	echo "[NG] 本地 CI 未通过，推送已中止。"
+	exit 1
+fi
+
+echo "[OK] 本地 CI 通过。"
+exit 0

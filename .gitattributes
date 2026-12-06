@@ -3,3 +3,10 @@ Dockerfile text eol=lf
 *.dockerfile text eol=lf
 *flatpak-lint-*.json text eol=lf
 *.sh text eol=lf
+
+# DeskLink 分支：新增文本文件一律以 LF 入库，与 charles-coding 的行尾约定一致
+* text=auto eol=lf
+
+# 上游以 CRLF 入库的 Windows 批处理与着色器保持原样，避免产生整文件换行符改动
+*.bat -text
+*.hlsl -text
