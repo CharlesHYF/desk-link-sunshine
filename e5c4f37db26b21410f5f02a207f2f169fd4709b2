@@ -1,0 +1,85 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "e5c4f37db26b21410f5f02a207f2f169fd4709b2",
+ "base_sha": "4025cbc7cbd96852b9ad95b6c2e136df82c3ac70",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:fb803d41-d60f-440b-9c33-1de3596c7f36",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:ffmpeg-include-order:T1:e5c4f37db26b",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "0c935fae5a7555a15d7cfc9a0cdb9b060bd36221708abada6edabbadc48199a4",
+  "output_tail": "x265 [info]: b-pyramid / weightp / weightb       : 0 / 0 / 0\nx265 [info]: References / ref-limit  cu / depth  : 1 / off / off\nx265 [info]: Rate Control / qCompress            : CRF-28.0 / 0.60\nx265 [info]: tools: rd=2 psy-rd=2.00 early-skip rskip mode=1 tmvp fast-intra\nx265 [info]: tools: strong-intra-smoothing deblock\nx265 [info]: frame I:      1, Avg QP:25.09  kb/s: 19.92   \n\nencoded 1 frames in 0.00s (249.00 fps), 19.92 kb/s, Avg QP:25.09"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 4025cbc7cbd96852b9ad95b6c2e136df82c3ac70..e5c4f37db26b21410f5f02a207f2f169fd4709b2 --stat; git diff 4025cbc7cbd96852b9ad95b6c2e136df82c3ac70..e5c4f37db26b21410f5f02a207f2f169fd4709b2",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "bc05d2ec56acdc843ebaf3816bdbf3c32e51f5dd21566cf97799a1efbe823588",
+   "output_tail": "+\n+TEST(FfmpegHeadersTest, AvcodecHeaderMatchesLinkedLibraryMajorVersion) {\n+  EXPECT_EQ(AV_VERSION_MAJOR(avcodec_version()), LIBAVCODEC_VERSION_MAJOR);\n+}\n+\n+TEST(FfmpegHeadersTest, AvutilHeaderMatchesLinkedLibraryMajorVersion) {\n+  EXPECT_EQ(AV_VERSION_MAJOR(avutil_version()), LIBAVUTIL_VERSION_MAJOR);\n+}"
+  },
+  {
+   "cmd": "brew list --versions ffmpeg; ls -d /opt/homebrew/include/libavcodec",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git log -1 --format='%an <%ae>%n%B' HEAD",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "9987589f5731a36a673f904d3d77100ddeaf2e1e5f4b5a3523bae0c327034a56",
+   "output_tail": "\n修复：把 Boost 目录拆到 BEFORE 列表之后的单独 include_directories(SYSTEM ...)\n调用；删除 scripts/test.sh 中检测 Homebrew libavcodec 就失败的保护，\n同步 AGENTS.md；新增 tests/unit/test_ffmpeg_headers.cpp 校验头文件与\n静态库主版本一致，修复前失败、修复后通过。\n\n上游文件，保持上游风格以便合并上游版本：cmake/compile_definitions/common.cmake\n"
+  },
+  {
+   "cmd": "make ci-local > /tmp/verify2-e5c4f37d-ci-local.log 2>&1; echo \"EXIT=$?\" >> /tmp/verify2-e5c4f37d-ci-local.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "python3 -I verify_probe/test_probe_verify.py -v",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7408a44ab8d7e711b296c5d9d8f6fcd00c1ade3d1683bb3960114ae5af6886ba",
+   "output_tail": "prepared major: 63 homebrew-first major: 62\ntest_prepared_ffmpeg_precedes_homebrew (__main__.IncludeOrderProbe.test_prepared_ffmpeg_precedes_homebrew) ... ok\ntest_regression_test_detects_reversed_order (__main__.IncludeOrderProbe.test_regression_test_detects_reversed_order) ... ok\n\n----------------------------------------------------------------------\nRan 2 tests in 0.236s\n\nOK"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "cmake/compile_definitions/common.cmake",
+   "line": 225,
+   "description": "新增的说明注释是一句英文，被拆成两行 `#` 来写。AGENTS.md 第 2 节要求一条注释一行写完。这是上游文件，按第 10.4 节沿用上游英文风格是可以的，scripts/check.sh 也不扫描 .cmake，所以不影响正确性；可以考虑压缩成一行。",
+   "evidence": "common.cmake:225-226 `# Appended after the BEFORE list above, because BEFORE reverses the argument order and would put Boost` / `# (e.g. /opt/homebrew/include with a Homebrew FFmpeg) ahead of the prepared FFmpeg headers.`"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/regression/ffmpeg-include-order.md",
+   "line": 6,
+   "description": "上游文件 common.cmake 的改动只登记在回归用例文档里，没有登记到 docs/modules/ 下的模块文档。AGENTS.md 第 10.2 节要求上游文件改动登记在对应模块文档里，方便同步上游时逐项核对。目前 docs/modules/ 下只有 macos-capture.md，没有构建相关的模块文档。",
+   "evidence": "Glob docs/modules/**/* 只返回 docs/modules/macos-capture.md；在其中 grep common.cmake 没有命中"
+  },
+  {
+   "severity": "minor",
+   "file": "tests/unit/test_ffmpeg_headers.cpp",
+   "line": 16,
+   "description": "回归用例只比较 avcodec 与 avutil 的主版本号，不检查 swscale 等其他库，也不检查次版本号。对本次的头文件被遮挡问题已经够用：探测证实 Homebrew 头文件是 62，预编译静态库是 63，主版本不同。",
+   "evidence": "verify_probe/test_probe_verify.py::test_regression_test_detects_reversed_order 输出 `prepared major: 63 homebrew-first major: 62`"
+  }
+ ],
+ "created_at": "2026-12-06T20:38:27Z"
+}
