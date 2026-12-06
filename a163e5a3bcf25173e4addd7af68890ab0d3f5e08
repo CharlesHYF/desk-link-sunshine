@@ -6,7 +6,7 @@
  "base_sha": "4025cbc7cbd96852b9ad95b6c2e136df82c3ac70",
  "verdict": "pass",
  "verifier": {
-  "agent_id": "pr-reviewer:15fafb49-ac77-41b8-b5cc-f5beccdad92c",
+  "agent_id": "pr-reviewer:5247bb02-2049-44e8-aca8-a2531f69e1b4",
   "model": "opus"
  },
  "author": {
@@ -18,12 +18,20 @@
  "ci": {
   "cmd": "make ci-local",
   "exit_code": 0,
-  "output_sha256": "e2fb318d7a41be2d40cc925e061f6734aaeff87204329fc25b5c26ec46978dc9",
-  "output_tail": "x265 [info]: b-pyramid / weightp / weightb       : 0 / 0 / 0\nx265 [info]: References / ref-limit  cu / depth  : 1 / off / off\nx265 [info]: Rate Control / qCompress            : CRF-28.0 / 0.60\nx265 [info]: tools: rd=2 psy-rd=2.00 early-skip rskip mode=1 tmvp fast-intra\nx265 [info]: tools: strong-intra-smoothing deblock\nx265 [info]: frame I:      1, Avg QP:25.09  kb/s: 19.92   \n\nencoded 1 frames in 0.00s (262.61 fps), 19.92 kb/s, Avg QP:25.09"
+  "output_sha256": "a3bf0acfee36c7812913de2bf5ca0a70f196eb488a4ce02b16ea8e94616b9deb",
+  "output_tail": "x265 [info]: b-pyramid / weightp / weightb       : 0 / 0 / 0\nx265 [info]: References / ref-limit  cu / depth  : 1 / off / off\nx265 [info]: Rate Control / qCompress            : CRF-28.0 / 0.60\nx265 [info]: tools: rd=2 psy-rd=2.00 early-skip rskip mode=1 tmvp fast-intra\nx265 [info]: tools: strong-intra-smoothing deblock\nx265 [info]: frame I:      1, Avg QP:25.09  kb/s: 19.92   \n\nencoded 1 frames in 0.00s (230.79 fps), 19.92 kb/s, Avg QP:25.09"
  },
  "commands": [
   {
-   "cmd": "make ci-local > /tmp/review-a1-ci-local.log 2>&1; echo \"exit=$?\" >> /tmp/review-a1-ci-local.log",
+   "cmd": "git diff 4025cbc7cbd96852b9ad95b6c2e136df82c3ac70..a163e5a3bcf25173e4addd7af68890ab0d3f5e08; git log --oneline -3 --graph a163e5a3",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "eb8e03537828b584327537a38365f6343c07f2a2ea2176ce805dd697b4a4a197",
+   "output_tail": "+TEST(FfmpegHeadersTest, AvutilHeaderMatchesLinkedLibraryMajorVersion) {\n+  EXPECT_EQ(AV_VERSION_MAJOR(avutil_version()), LIBAVUTIL_VERSION_MAJOR);\n+}\n*   a163e5a3 merge: T1 自带 FFmpeg 头文件优先于系统目录\n|\\  \n| * e5c4f37d fix(build): 预编译 FFmpeg 头文件优先于 Homebrew 目录\n|/  \n* 4025cbc7 feat(project-foundation): 接入 charles-coding 规范与 macOS CI (#1)"
+  },
+  {
+   "cmd": "make ci-local > /tmp/review-pr3-a1-ci-local.log 2>&1; echo \"EXIT=$?\" >> /tmp/review-pr3-a1-ci-local.log",
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
@@ -31,34 +39,29 @@
    "output_tail": ""
   },
   {
-   "cmd": "uv run --no-project --with pytest python -m pytest -q -s verify_probe/test_probe_pr.py 2>&1 | tail -5",
-   "claimed_exit": 0,
-   "replayed": false
-  },
-  {
-   "cmd": "grep -h \"define LIBAVCODEC_VERSION_MAJOR\\|define LIBAVUTIL_VERSION_MAJOR\" cmake-build-ci/_deps/ffmpeg-v2026.1017.131201/ffmpeg/include/libavcodec/version_major.h cmake-build-ci/_deps/ffmpeg-v2026.1017.131201/ffmpeg/include/libavutil/version.h; echo ---; grep -h \"define LIBAVCODEC_VERSION_MAJOR\\|define LIBAVUTIL_VERSION_MAJOR\" /opt/homebrew/include/libavcodec/version_major.h /opt/homebrew/include/libavutil/version.h",
+   "cmd": "python3 verify_probe/test_probe_pr.py 2>&1 | tail -30",
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "b5bfc1ef1924ac5a78e81e685717a5fdfe0221bd7d561c19b4e9fc9a18901a7b",
-   "output_tail": "#define LIBAVCODEC_VERSION_MAJOR  63\n#define LIBAVUTIL_VERSION_MAJOR  61\n---\n#define LIBAVCODEC_VERSION_MAJOR  62\n#define LIBAVUTIL_VERSION_MAJOR  60"
+   "output_sha256": "a7a12f54e29fb024939270ec7e637a56e051268e287b514d63a31b0a93c73bb5",
+   "output_tail": "OK\nbase order: ['boost', 'ffmpeg', 'third_party', 'miniupnp', 'main.cpp']\npr order: ['ffmpeg', 'third_party', 'miniupnp', 'boost', 'main.cpp']\ntests/unit/test_ffmpeg_headers.cpp ffmpeg 12 homebrew 30\nsrc/video.cpp ffmpeg 9 homebrew 27\nsrc/cbs.cpp ffmpeg 9 homebrew 27\nhomebrew rc 1 63 62 \nprebuilt rc 0 63 63 "
   }
  ],
  "findings": [
   {
    "severity": "minor",
-   "file": "tests/unit/test_ffmpeg_headers.cpp",
-   "line": 16,
-   "description": "回归用例只在本机装有 Homebrew FFmpeg 时有区分力；远端 CI 机器上没有 /opt/homebrew/include 下的 FFmpeg 头文件，用例总是通过，FI-003 也要人工执行。以后有人改回原来的 include 顺序，远端 CI 发现不了。",
-   "evidence": "预编译 FFmpeg 头文件 LIBAVCODEC_VERSION_MAJOR 63 / LIBAVUTIL_VERSION_MAJOR 61，Homebrew 为 62 / 60；改动前的顺序下 EXPECT_EQ 会失败，改动后 make ci-local 输出 FfmpegHeadersTest 两项 OK。test_cases/regression/ffmpeg-include-order.md 已说明 FI-003 靠本机校验，可接受。"
+   "file": "cmake/compile_definitions/common.cmake",
+   "line": 227,
+   "description": "把 Boost 移到单独的追加调用后，所有平台上 Boost include 目录都从实际第一位挪到了最后，排在先前追加的 SYSTEM 目录之后（如 macOS 的 miniupnpc 和 tpcircularbuffer，以及 Linux/Windows 上各平台 cmake 追加的目录）。这符合上游原注释\"has to be the last\"的意图，但也改变了 Linux/Windows 的头文件搜索顺序，而本分支 CI 只覆盖 macOS。向上游提交时，应在 PR 说明里写清这一跨平台影响。",
+   "evidence": "探测用例 test_pr_layout_puts_ffmpeg_before_boost 的实际输出：pr order: ['ffmpeg', 'third_party', 'miniupnp', 'boost', 'main.cpp']；基线写法的输出：base order: ['boost', 'ffmpeg', 'third_party', 'miniupnp', 'main.cpp']（证实 BEFORE 会反转参数顺序，根因成立）"
   },
   {
    "severity": "minor",
-   "file": "cmake/compile_definitions/common.cmake",
-   "line": 225,
-   "description": "删掉上游注释 'has to be the last...'，改为把 Boost 单独追加到最后；行为更符合上游本意，英文注释符合 10.4 节，向上游提交时建议在 PR 里说明 BEFORE 会反转参数顺序。",
-   "evidence": "verify_probe/test_probe_pr.py 用 CMake 4.5.1 实测：include_directories(BEFORE SYSTEM /ffmpeg /boost) 展开为 '-isystem /boost -isystem /ffmpeg'；PR 写法展开为 '-isystem /ffmpeg -isystem /miniupnp -isystem /boost'；cmake-build-ci/build.ninja 中预编译 FFmpeg include 是第一项 -isystem，/opt/homebrew/include 在其后。"
+   "file": "tests/unit/test_ffmpeg_headers.cpp",
+   "line": 1,
+   "description": "本机没有 clang-format，新增测试文件未按 AGENTS.md 10.4 的要求跑 lb-update-clang-format 核对格式。肉眼看缩进和 include 分组符合上游风格，但格式检查本身未验证。",
+   "evidence": "命令 command -v clang-format 没有输出，rc=1"
   }
  ],
- "created_at": "2026-12-06T21:08:53Z"
+ "created_at": "2026-12-06T21:19:36Z"
 }
