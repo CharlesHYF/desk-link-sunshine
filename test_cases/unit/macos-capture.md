@@ -34,7 +34,8 @@
 ## M3 至 M6
 | 测试编号 | 优先级 | 测试用例 | 前置条件 | 输入内容 | 预计结果 | 实际结果 | 是否通过 | 备注 |
 | -------- | ------ | -------- | -------- | -------- | -------- | -------- | -------- | ---- |
-| MC-301 | P1 | 抓屏送帧间隔均匀 | 60 Hz 显示器，60 fps 会话 | 采样 3 分钟送帧时间戳 | 间隔 P95 不超过 1.5 个刷新周期 | 待实测 | - | 阈值实测后修正 |
+| MC-301 | P1 | 抓屏送帧间隔均匀 | 60 Hz 显示器，60 fps 会话 | 采样 3 分钟送帧时间戳 | 间隔 P95 不超过 1.2 个刷新周期(20 ms) | 未改动代码(M3 试改已回退)：p50 16.69 / p95 18.14 ms(1.09 个周期)，重复帧 0；另有两次基线 p95 18.18 与 18.77 ms | 通过 | 阈值由 1.5 个周期修正为 1.2 个周期，依据三次 60 fps 未改动测量 p95 在 18.14 到 18.77 ms；120Hz 显示器未实测 |
+| MC-302 | P1 | 帧节奏纯函数与等待时长传递 | 无 | 运行 `DeskLinkFramePacing.*` 与 `SCCaptureLoop.PollIntervalIsPassedToWaitFrame` | 60fps@60Hz、120fps@60Hz(按 60 计算)、60fps@120Hz、刷新率 0、帧率 0 与负数结果正确；wait_frame 收到传入的等待时长 | 8 个用例全部通过 | 通过 | 实跑 `test_sunshine --gtest_filter='DeskLinkFramePacing.*:SCCaptureLoop.*'`，16 个用例通过 |
 | MC-401 | P1 | 会话期间不被 App Nap 节流 | 被控端应用切到后台 | 串流 3 分钟 | 帧率与延迟不随前后台切换下降 | 待实测 | - | - |
 | MC-501 | P1 | 会话期间显示器不休眠 | 系统显示器休眠时间设为 1 分钟 | 串流 3 分钟不操作被控端 | 显示器保持唤醒，会话结束后恢复原设置 | 待实测 | - | - |
 | MC-601 | P2 | 高频鼠标移动不丢事件 | 终端已授予输入监控权限，libvirtualhid 虚拟鼠标可用，已完成 `make check` | `DESKLINK_INPUT_BENCH=1 DESKLINK_INPUT_OUTPUT=/tmp/desklink_input.txt ./test_sunshine --gtest_filter='DeskLinkInputBench.*'` | 被控端收到的事件数与发送数一致 | 2026-12-07 本机(Apple M5、macOS 26.5.1)：1000 Hz 发送 30 秒，发送 30000、接收 30000，位移绝对值总和 60000 与 60000，调用耗时 p50 0.35 / p95 2.63 ms；未设置 DESKLINK_INPUT_BENCH 时用例 SKIPPED | Pass | 缺少权限或 virtualhid 不可用时 SKIPPED 并写出原因；运行说明见 `tools/macos-latency-bench/desklink_input_bench.md` |
