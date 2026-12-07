@@ -143,4 +143,9 @@ namespace desklink::vt {
     std::lock_guard lock {last_report_mutex};
     return last_report;
   }
+
+  void reset_last_session_report() {
+    std::lock_guard lock {last_report_mutex};
+    last_report.reset();
+  }
 }  // namespace desklink::vt

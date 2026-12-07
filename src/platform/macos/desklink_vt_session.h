@@ -120,4 +120,9 @@ namespace desklink::vt {
    * @return 最近一次报告，尚未核验过时返回空。
    */
   std::optional<session_report_t> get_last_session_report();
+
+  /**
+   * 清空最近一次保存的报告，测试用来区分会话未创建与核验未通过。
+   */
+  void reset_last_session_report();
 }  // namespace desklink::vt

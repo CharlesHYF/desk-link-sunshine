@@ -68,9 +68,12 @@ namespace {
     );
     ASSERT_TRUE(encode_device);
 
-    if (!encode_device->init_encoder(config, colorspace)) {
+    desklink::vt::reset_last_session_report();
+    const bool is_initialized = encode_device->init_encoder(config, colorspace);
+    if (!is_initialized && !desklink::vt::get_last_session_report().has_value()) {
       GTEST_SKIP() << "无法创建 " << codec_name << " 硬件编码会话，可能运行在虚拟机或不支持该格式的机型上";
     }
+    ASSERT_TRUE(is_initialized) << codec_name << " 会话已创建但硬件核验未通过";
 
     const auto report = desklink::vt::get_last_session_report();
     ASSERT_TRUE(report.has_value());
