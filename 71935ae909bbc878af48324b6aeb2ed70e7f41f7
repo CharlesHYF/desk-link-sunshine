@@ -1,0 +1,89 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T5",
+ "verified_sha": "71935ae909bbc878af48324b6aeb2ed70e7f41f7",
+ "base_sha": "2bb8d88eda44159690908558674c9c9559783dbc",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:1e755dab-be04-49ae-9032-38582b3baeda",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:macos-latency:T5:71935ae909bb",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "69cde141ce394d27b2b125a786af8fb4e85e5c0b3773f35169b144ab85abd375",
+  "output_tail": "x265 [info]: b-pyramid / weightp / weightb       : 0 / 0 / 0\nx265 [info]: References / ref-limit  cu / depth  : 1 / off / off\nx265 [info]: Rate Control / qCompress            : CRF-28.0 / 0.60\nx265 [info]: tools: rd=2 psy-rd=2.00 early-skip rskip mode=1 tmvp fast-intra\nx265 [info]: tools: strong-intra-smoothing deblock\nx265 [info]: frame I:      1, Avg QP:25.09  kb/s: 19.92   \n\nencoded 1 frames in 0.00s (230.73 fps), 19.92 kb/s, Avg QP:25.09"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 2bb8d88eda44159690908558674c9c9559783dbc..71935ae909bbc878af48324b6aeb2ed70e7f41f7",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a90318a17f470c03aacbab8ec0a4a5082770ca60e047f5e48fc1a8f882acd83",
+   "output_tail": " docs/modules/macos-capture.md                      |  23 ++\n test_cases/unit/macos-capture.md                   |   2 +-\n .../platform/macos/test_desklink_input_bench.mm    | 264 +++++++++++++++++++++\n tools/macos-latency-bench/desklink_input_bench.md  |  33 +++\n 4 files changed, 321 insertions(+), 1 deletion(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "806e91e6d8889eeb0e6c7743cf3614ef43e22b2fac4561b8f25ec760dea8c7af",
+   "output_tail": "x265 [info]: b-pyramid / weightp / weightb       : 0 / 0 / 0\nx265 [info]: References / ref-limit  cu / depth  : 1 / off / off\nx265 [info]: Rate Control / qCompress            : CRF-28.0 / 0.60\nx265 [info]: tools: rd=2 psy-rd=2.00 early-skip rskip mode=1 tmvp fast-intra\nx265 [info]: tools: strong-intra-smoothing deblock\nx265 [info]: frame I:      1, Avg QP:25.09  kb/s: 19.92   \n\nencoded 1 frames in 0.01s (196.81 fps), 19.92 kb/s, Avg QP:25.09"
+  },
+  {
+   "cmd": "python3 -I verify_probe/test_probe_verify.py -v",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "47f0fd7d0b9344d62e668c62c86218ccc682f6d5387e9e17e640ffbd588d8f0c",
+   "output_tail": "test_bench_does_not_check_cursor_position_or_event_source (__main__.ProbeVerify.test_bench_does_not_check_cursor_position_or_event_source) ... ok\ntest_cited_line_numbers (__main__.ProbeVerify.test_cited_line_numbers) ... ok\ntest_delta_field_written_from_requested_delta (__main__.ProbeVerify.test_delta_field_written_from_requested_delta) ... ok\n\n----------------------------------------------------------------------\nRan 3 tests in 0.002s\n\nOK"
+  },
+  {
+   "cmd": "DESKLINK_INPUT_BENCH=1 DESKLINK_INPUT_SECONDS=5 DESKLINK_INPUT_OUTPUT=/tmp/t5v2_input.txt cmake-build-ci/tests/test_sunshine --gtest_filter='DeskLinkInputBench.*'",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "DESKLINK_INPUT_BENCH=1 DESKLINK_INPUT_SECONDS=0 cmake-build-ci/tests/test_sunshine --gtest_filter='DeskLinkInputBench.*'",
+   "claimed_exit": 1,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/modules/macos-capture.md",
+   "line": 63,
+   "description": "结论'没有合并，也没有位移丢失'说得过满。监听统计的 kCGMouseEventDeltaX 是 libvirtualhid 用请求的位移直接写入的(raw_location - previous_location，其中 raw_location = current + delta)。坐标在屏幕边界被 clamp 后，位移字段并不随之修正，所以位移总和一致只说明事件字段没有丢失，不能说明光标实际位移没有丢失；而且 HID 层的 tap 位于 WindowServer 向应用合并事件之前。'检查范围的限制'一节只写了'不证明每个应用都收到'，没有写这一点。",
+   "evidence": "cmake-build-ci/_deps/libvirtualhid-src/src/platform/macos/macos_backend.cpp:868-882 (clamp location，delta 字段取 raw_location - previous_location)、:897 (location = current + delta)；探测测试 verify_probe/test_probe_verify.py::test_delta_field_written_from_requested_delta 通过"
+  },
+  {
+   "severity": "minor",
+   "file": "tests/unit/platform/macos/test_desklink_input_bench.mm",
+   "line": 259,
+   "description": "断言用的是 >=，物理鼠标或其他来源的 mouseMoved 事件会掩盖同等数量的丢事件和位移缺失。可以按事件来源过滤(例如 kCGEventSourceUnixProcessID == getpid())，再断言严格相等。",
+   "evidence": "探测测试 test_bench_does_not_check_cursor_position_or_event_source：基准文件中不含 kCGEventSourceUnixProcessID 与 CGEventGetLocation；tools/macos-latency-bench/desklink_input_bench.md 第 33 行承认接收值偏大时不判失败"
+  },
+  {
+   "severity": "minor",
+   "file": "tests/unit/platform/macos/test_desklink_input_bench.mm",
+   "line": 8,
+   "description": "include 分组顺序不符合上游约定(test、standard、lib/platform、local)。'platform includes' 放在了 'test includes' 之前，而同目录的 test_display_helpers.mm、test_sc_capture_loop.mm 都是 test 组在最前。",
+   "evidence": "head 输出：test_display_helpers.mm / test_sc_capture_loop.mm 都是 // test includes 在前、// platform includes 在 standard 之后；本文件第 8 行先写 // platform includes"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/macos-capture.md",
+   "line": 133,
+   "description": "测量表 M6 行把调用耗时和收发计数写进了'标签'列，其余列都是'-'。提交号写的是 2bb8d88e，但基准代码直到 5a090307/71935ae9 才加入。另外，表头说明写的是每行由 scripts/desklink_latency_bench.sh 输出，这一行并不是由该脚本产生的。",
+   "evidence": "git diff 2bb8d88e..71935ae9 -- docs/modules/macos-capture.md 新增行 '| 2026-12-07 | 2bb8d88e | M6-鼠标1000Hz-30秒(调用耗时 p50 0.35 / p95 2.63 ms，发送 30000 / 接收 30000) | ... | - | - | 30 秒 | - | - | - | - |'"
+  }
+ ],
+ "created_at": "2026-12-07T11:16:45Z"
+}
