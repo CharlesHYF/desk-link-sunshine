@@ -1,0 +1,95 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "3f6ee9212f9982279071cd9b0169365897d66f02",
+ "base_sha": "89be477e5caeb6724b6ba83e515d7134b36dde9e",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:4542bb28-33a2-4a5f-834d-d5d4f2ce5f99",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:macos-latency:T1:3f6ee9212f99",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "6337598c87312fe7d592ab6716bcae12a4965995cb08214ee985862ff8d1b695",
+  "output_tail": "x265 [info]: b-pyramid / weightp / weightb       : 0 / 0 / 0\nx265 [info]: References / ref-limit  cu / depth  : 1 / off / off\nx265 [info]: Rate Control / qCompress            : CRF-28.0 / 0.60\nx265 [info]: tools: rd=2 psy-rd=2.00 early-skip rskip mode=1 tmvp fast-intra\nx265 [info]: tools: strong-intra-smoothing deblock\nx265 [info]: frame I:      1, Avg QP:25.09  kb/s: 19.92   \n\nencoded 1 frames in 0.00s (338.07 fps), 19.92 kb/s, Avg QP:25.09"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "4362698770376b050f1e9e342eb6775e4e4dd61fea2d39fc97e1a49db4425eff",
+   "output_tail": "x265 [info]: b-pyramid / weightp / weightb       : 0 / 0 / 0\nx265 [info]: References / ref-limit  cu / depth  : 1 / off / off\nx265 [info]: Rate Control / qCompress            : CRF-28.0 / 0.60\nx265 [info]: tools: rd=2 psy-rd=2.00 early-skip rskip mode=1 tmvp fast-intra\nx265 [info]: tools: strong-intra-smoothing deblock\nx265 [info]: frame I:      1, Avg QP:25.09  kb/s: 19.92   \n\nencoded 1 frames in 0.00s (411.52 fps), 19.92 kb/s, Avg QP:25.09"
+  },
+  {
+   "cmd": "python3 -I verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d93b3fc3ecd728cabba6b0886f7a4e30d375d31188cff3f544185f33040a72f2",
+   "output_tail": "long label line length 255 has p95_ms: False\npercentile mismatches 0\nscript exit 1\nstderr tail ['/Library/CodeProject/desk-link-sunshine/.charles-coding/wt/macos-latency/_review-T1-verify-2-3f6ee921/scripts/desklink_latency_bench.sh: line 72: /var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T//desklink-latency.0QAn4U/bench_output.txt: No such file or directory', 'grep: /var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T//desklink-latency.0QAn4U/bench_output.txt: No such file or directory', '[NG] 基准用例失败，退出码 1。']"
+  },
+  {
+   "cmd": "DESKLINK_LATENCY_BENCH=1 DESKLINK_LATENCY_SECONDS=10 scripts/desklink_latency_bench.sh smoke",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "DESKLINK_LATENCY_BENCH=1 DESKLINK_LATENCY_CODEC=vp9 cmake-build-ci/tests/test_sunshine --gtest_filter='DeskLinkLatencyBench.*'",
+   "claimed_exit": 1,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/modules/macos-capture.md",
+   "line": 56,
+   "description": "测量方法小节写的是\"工具不改动上游文件\"，但本提交改了上游文件 cmake/compile_definitions/macos.cmake(新增 2 行)。macos-capture.md 里也没有登记这处上游文件改动；AGENTS.md 10.2 要求每处上游文件改动都登记在模块文档里，macos-privacy.md:100 已有这类登记表。",
+   "evidence": "git diff 89be477e..HEAD -- cmake/compile_definitions/macos.cmake 显示新增 desklink_latency_stats.cpp/.h 两行；grep 'macos.cmake' docs/modules/macos-capture.md 没有结果，只在 macos-privacy.md:106 找到"
+  },
+  {
+   "severity": "minor",
+   "file": "scripts/desklink_latency_bench.sh",
+   "line": 67,
+   "description": "DESKLINK_LATENCY_SECONDS 不是数字(如 abc)时，后台命令里的 $((SECONDS_TOTAL + 60)) 在 set -u 下报错。这个子 shell 退出时触发 EXIT trap 并删除 WORK_DIR，主流程随后写 bench_output.txt 报 No such file，最后显示\"基准用例失败，退出码 1\"。用例本应打印的\"不合法\"原因因此丢失，和 test_cases MC-014 的预期提示不一致。",
+   "evidence": "verify_probe/test_probe_verify.py 的 run_script_seconds_probe 输出：script exit 1；stderr 中有 'line 72: .../bench_output.txt: No such file or directory' 与 '[NG] 基准用例失败，退出码 1。'"
+  },
+  {
+   "severity": "minor",
+   "file": "src/platform/macos/desklink_latency_stats.cpp",
+   "line": 75,
+   "description": "format_summary_line 用固定的 256 字节缓冲区。标签较长时 snprintf 会静默截断，行尾的 p95_ms 等字段丢失，脚本只能解析出空值。目前标签都是内部常量，所以没有触发。",
+   "evidence": "探测用 300 字符标签调用：'long label line length 255 has p95_ms: False'"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/unit/macos-capture.md",
+   "line": 16,
+   "description": "MC-010 的实际结果仍写\"916 个用例通过，含 DeskLinkLatencyStats 7 个用例\"，但提交中已有 12 个 DeskLinkLatencyStats 用例(MC-017 写的是 921)，MC-010 与 MC-011 的数字已过期。",
+   "evidence": "make ci-local 输出 '12 tests from DeskLinkLatencyStats'、'[  PASSED  ] 921 tests.'"
+  },
+  {
+   "severity": "minor",
+   "file": "tests/unit/platform/macos/test_desklink_latency_bench.mm",
+   "line": 266,
+   "description": "ScreenCaptureKit 流启动失败时，run_capture_loop 返回 capture_e::reinit(sc_capture_loop.cpp)，用例走 ASSERT_EQ 判为 FAILED，不像其余环境问题那样 GTEST_SKIP 并输出原因。另外第 156-158 行的块注释说明的是 report_skip_reason lambda，却放在 skip_reason 声明上方；单行内容按规范应写成 //。",
+   "evidence": "src/platform/macos/sc_capture_loop.cpp 中 'if (!source.start()) { policy.note_stream_start_failure(); return capture_e::reinit; }'"
+  },
+  {
+   "severity": "minor",
+   "file": "tools/macos-latency-bench/desklink_motion_window.mm",
+   "line": 24,
+   "description": "运动窗口放在 [NSScreen mainScreen] 上(当前持有键盘焦点窗口的屏幕)，抓屏默认抓的是主显示器。多显示器时两者可能不是同一块屏幕，被抓的屏幕静止，帧间隔和重复帧数就会失真。另外 NSTimer 没有和 vsync 对齐。",
+   "evidence": "代码阅读：platf::display(..., \"\", config) 抓默认显示器；本机单屏冒烟没有复现"
+  }
+ ],
+ "created_at": "2026-12-07T04:59:48Z"
+}
