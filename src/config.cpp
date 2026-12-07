@@ -775,6 +775,8 @@ namespace config {
     },
 
     {},  // capture
+    false,  // desklink_privacy_mode
+    {},  // desklink_privacy_text
     false,  // fp16_sdr_gamma_encoded
     {},  // encoder
     {},  // adapter_name
@@ -1768,6 +1770,8 @@ namespace config {
     }
 
     string_f(vars, "capture", video.capture);
+    bool_f(vars, "desklink_privacy_mode", video.desklink_privacy_mode);
+    string_f(vars, "desklink_privacy_text", video.desklink_privacy_text);
     bool_f(vars, "fp16_sdr_gamma_encoded", video.fp16_sdr_gamma_encoded);
     string_f(vars, "encoder", video.encoder);
     string_f(vars, "adapter_name", video.adapter_name);

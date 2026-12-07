@@ -21,6 +21,7 @@
 #include "src/platform/common.h"
 #include "src/platform/macos/av_img_t.h"
 #include "src/platform/macos/av_video.h"
+#import "src/platform/macos/desklink_privacy_overlay.h"
 #include "src/platform/macos/display_helpers.h"
 #include "src/platform/macos/misc.h"
 #import "src/platform/macos/sc_capture.h"
@@ -567,6 +568,9 @@ namespace platf {
         BOOST_LOG(error) << "SCCapture setup failed, trying AVFoundation..."sv;
       }
     }
+
+    // DeskLink: AVFoundation cannot exclude the privacy overlay, report the stream as unprotected.
+    desklink_privacy_report_unprotected_capture();
 
     auto display = std::make_shared<av_display_t>();
     display->display_id = display_id;
