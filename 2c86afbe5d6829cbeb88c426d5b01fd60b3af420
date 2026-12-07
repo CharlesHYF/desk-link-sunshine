@@ -1,0 +1,109 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "2c86afbe5d6829cbeb88c426d5b01fd60b3af420",
+ "base_sha": "5ab27754bf2f2af509268f78a00ae303a8fe9340",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:a71ee6fe-c0ea-4172-a912-aecf94b4eb25",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:macos-privacy-spike:T1:05ea8ebe8340"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "3fc960c193a3864b1190d36fb0a900f45ca8b269e2264b6d6cde8af3773cdc46",
+  "output_tail": "x265 [info]: b-pyramid / weightp / weightb       : 0 / 0 / 0\nx265 [info]: References / ref-limit  cu / depth  : 1 / off / off\nx265 [info]: Rate Control / qCompress            : CRF-28.0 / 0.60\nx265 [info]: tools: rd=2 psy-rd=2.00 early-skip rskip mode=1 tmvp fast-intra\nx265 [info]: tools: strong-intra-smoothing deblock\nx265 [info]: frame I:      1, Avg QP:25.09  kb/s: 19.92   \n\nencoded 1 frames in 0.01s (196.00 fps), 19.92 kb/s, Avg QP:25.09"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 5ab27754bf2f2af509268f78a00ae303a8fe9340..2c86afbe5d6829cbeb88c426d5b01fd60b3af420; git log --format='%H %an %s%n%b' 5ab27754..2c86afbe",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "80a21d058b1923f156b0784f00f9ee760c25238372486bb3180a3514259a7ee7",
+   "output_tail": "  无法排除窗口，记录错误并隐藏已显示的遮罩，照常串流。\n- 主线程超时后取消显示任务，主线程之后恢复也不会创建遮罩。\n- 抓屏会话销毁后排队 5 秒宽限再隐藏，重建期间遮罩保持，开关关闭时销毁\n  不再访问主线程，不阻塞抓屏线程。\n\n启用判定与窗口筛选放在 desklink_privacy.*。sc_capture.mm、display.mm、config.* 与\nVideotoolboxEncoder.vue 为上游文件，保持上游风格以便合并上游版本。\n"
+  },
+  {
+   "cmd": "git diff 5ab27754bf2f2af509268f78a00ae303a8fe9340..2c86afbe5d6829cbeb88c426d5b01fd60b3af420 -- src cmake .checkignore src_assets docs/configuration.md docs/modules/macos-capture.md",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "24d7ea0af65212e7a8d55311e8ce5bdedf8199776f1e152497fac6e4c6b6ab1a",
+   "output_tail": "     \"csrf_allowed_origins_desc\": \"Comma-separated list of additional allowed origins for CSRF protection (appended to defaults: localhost variants and web UI port). Only add origins you trust. Each origin must include protocol and host (e.g., https://example.com).\",\n+    \"desklink_privacy_mode\": \"DeskLink Privacy Mode\",\n+    \"desklink_privacy_mode_desc\": \"Cover the captured display with a full-screen black overlay that is excluded from the stream. Requires macOS 14 or later and the system tray enabled.\",\n+    \"desklink_privacy_text\": \"DeskLink Privacy Overlay Text\",\n+    \"desklink_privacy_text_desc\": \"Notice text shown on the privacy overlay. Leave empty to use the built-in text.\",\n     \"dd_config_ensure_active\": \"Activate the display automatically\",\n     \"dd_config_ensure_only_display\": \"Deactivate other displays and activate only the specified display\",\n     \"dd_config_ensure_primary\": \"Activate the display automatically and make it a primary display\","
+  },
+  {
+   "cmd": "make ci-local > /tmp/review_pr_ci_local_a1.log 2>&1; echo EXIT=$? >> /tmp/review_pr_ci_local_a1.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_pr.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a72d4c5414eb59d7140e99736078860deedbe162547dcd02f6edd13bf272f615",
+   "output_tail": "FOUND_BY_ID=1 FOUND_BY_TITLE=1\n\nPASS test_overlay_title_is_visible_to_screencapturekit\n[probe_dealloc] exit=0\nDEALLOC_SYNC=1\nDEALLOC_LATER=1 DELAY_MS=0.0\n\nPASS test_stream_output_dealloc_timing"
+  },
+  {
+   "cmd": "clang++ -std=c++17 -fno-objc-arc -framework Cocoa verify_probe/probe_label.mm -o /tmp/probe_label_pr && /tmp/probe_label_pr",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "grep -n \"labelWithString\\|负责人\\|物理屏熄灭\\|^  void overlay_controller_t::schedule_hide\\|MP-101\" src/platform/macos/desklink_privacy_overlay.mm src/platform/macos/desklink_privacy.cpp docs/modules/macos-privacy.md test_cases/unit/macos-privacy.md",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "486d7068f0c9d5a33ab67ec479365d31cc5ad184af4b8e9d926e3004de40500b",
+   "output_tail": "src/platform/macos/desklink_privacy_overlay.mm:59:    NSTextField *label = [NSTextField labelWithString:[NSString stringWithUTF8String:text.c_str()]];\nsrc/platform/macos/desklink_privacy.cpp:142:  void overlay_controller_t::schedule_hide() {\ndocs/modules/macos-privacy.md:3:> 负责人：Claude Sonnet 5.5（子任务 T1）\ndocs/modules/macos-privacy.md:27:| 物理屏熄灭或镜像关闭 | 未验证：改动显示器布局会改变用户桌面，本次未做 | 不需要，物理屏始终被遮罩覆盖 |\ntest_cases/unit/macos-privacy.md:26:| MP-101 | P0 | 遮罩排除生效(手工) | 屏幕录制权限 | 运行 `tools/macos-privacy-spike` 遮罩原型 | 排除时画面为桌面，不排除时全黑 | 2026-12-07 macOS 26.5.1：平均亮度 199.3 对 0.6 | Pass | 非自动化 |\ntest_cases/unit/macos-privacy.md:27:| MP-102 | P1 | macOS 14、15 兼容(手工) | 对应系统机器 | 同 MP-101 | 排除生效 | 无可用机器 | 未验证 | - |"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "src/platform/macos/desklink_privacy_overlay.mm",
+   "line": 59,
+   "description": "配置 desklink_privacy_text 含非法 UTF-8 时 stringWithUTF8String 返回 nil，直接传给 labelWithString: 抛 NSInternalInconsistencyException；该代码在 dispatch_async 主队列任务中执行，未捕获异常会使 Sunshine 进程崩溃。应在转换结果为 nil 时回退 DEFAULT_OVERLAY_TEXT 并补回归用例。",
+   "evidence": "verify_probe/probe_label.mm 实跑输出：CONVERTED_NIL=1 / LABEL_EXCEPTION=NSInternalInconsistencyException"
+  },
+  {
+   "severity": "minor",
+   "file": "src/platform/macos/desklink_privacy.cpp",
+   "line": 142,
+   "description": "schedule_hide 不区分发起会话：任何 SCCapture dealloc 都会递增 hide_generation 并在 5 秒后隐藏遮罩。若旧会话在新会话 show 之后才销毁，会在串流进行中移除遮罩导致物理屏暴露。当前 reset_display/异步路径均先销毁再创建，且 SCStream 释放后输出对象同步释放，未找到实际触发路径，属健壮性问题；建议改为会话引用计数。",
+   "evidence": "verify_probe/probe_logic.cpp（show(1); show(1); schedule_hide(); 执行宽限任务）输出 VISIBLE_AFTER_GRACE=0 DESTROY_COUNT=1；verify_probe/probe_dealloc.mm 输出 DEALLOC_SYNC=1，说明 SCK 不延迟释放输出对象；src/video.cpp:1705-1706 先 disp.reset() 再 platf::display"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/unit/macos-privacy.md",
+   "line": 26,
+   "description": "MP-101 只记录原型程序实测（原型按 windowNumber 匹配窗口），生产代码按标题+PID 匹配且在 Sunshine 主线程/托盘 RunLoop 下创建窗口，未见 Sunshine 进程内开启开关后端到端串流的实测记录，应补手工用例或标注未验证。",
+   "evidence": "tools/macos-privacy-spike/desklink_overlay_exclude_spike.mm 用 sw.windowID==(CGWindowID)w.windowNumber 匹配；desklink_privacy.cpp select_overlay_window_ids 用 title 匹配。verify_probe/probe_title.mm 输出 TITLE_SEEN=[desklink-privacy-overlay] PID_MATCH=1 FOUND_BY_TITLE=1，说明标题匹配本身可行"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/macos-privacy.md",
+   "line": 27,
+   "description": "任务要求方案 A 创建与控制端分辨率一致的虚拟屏并使物理屏熄灭或镜像关闭；原型固定 1920x1080，熄灭/镜像未做，文档已标未验证，但方案 A 可行性结论不完整，应列为后续任务。",
+   "evidence": "docs/modules/macos-privacy.md:27 '物理屏熄灭或镜像关闭 | 未验证：改动显示器布局会改变用户桌面，本次未做'；原型输出 bounds={{1710, 0}, {1920, 1080}}"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/macos-privacy.md",
+   "line": 3,
+   "description": "模块文档负责人一栏写 AI 模型名，与 AGENTS.md 第 0 节禁止 AI 署名的精神不符，应改为人类负责人。",
+   "evidence": "docs/modules/macos-privacy.md:3 '> 负责人：Claude Sonnet 5.5（子任务 T1）'"
+  }
+ ],
+ "created_at": "2026-12-07T00:43:57Z"
+}
