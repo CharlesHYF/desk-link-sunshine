@@ -1,0 +1,101 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T3",
+ "verified_sha": "3fdb9f826bb12a8e3a48d6cc63e4e8ccec1c3146",
+ "base_sha": "2bb8d88eda44159690908558674c9c9559783dbc",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:840235ca-aa1e-485a-ba8b-bd73dd576d51",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:macos-latency:T3:3fdb9f826bb1",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 124,
+  "output_sha256": "60ef388bd3d969403e6364bf37d9b9bed08886c38e439dbdd234b5bb766cb9cf",
+  "output_tail": "CI 超过 900 秒被终止"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 2bb8d88eda44159690908558674c9c9559783dbc..3fdb9f826bb12a8e3a48d6cc63e4e8ccec1c3146",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "db91bab4ad5a2a25a9ab2d21be7b47b894f2bcb72fe5fe47851f63f3e4ca8105",
+   "output_tail": " src/platform/macos/desklink_frame_pacing.cpp       | 45 ++++++++++++++++\n src/platform/macos/desklink_frame_pacing.h         | 34 ++++++++++++\n src/platform/macos/display.mm                      | 15 ++++--\n src/platform/macos/sc_capture.mm                   | 11 +++-\n test_cases/unit/macos-capture.md                   |  3 +-\n .../platform/macos/test_desklink_frame_pacing.cpp  | 62 ++++++++++++++++++++++\n tests/unit/platform/macos/test_sc_capture_loop.mm  | 22 +++++++-\n 9 files changed, 212 insertions(+), 12 deletions(-)"
+  },
+  {
+   "cmd": "git diff 2bb8d88eda44159690908558674c9c9559783dbc..3fdb9f826bb12a8e3a48d6cc63e4e8ccec1c3146",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "ca0a26cbb85154c76a04aecae7c5f240e0af12e5de0f1af46bc830d397d1a6cc",
+   "output_tail": "+  ASSERT_EQ(source.wait_intervals.size(), 2U);\n+  EXPECT_EQ(source.wait_intervals[0], std::chrono::nanoseconds {8'333'333});\n+  EXPECT_EQ(source.wait_intervals[1], std::chrono::nanoseconds {8'333'333});\n+}\n+\n TEST(SCCaptureLoop, PipelineInterruptOnPullReturnsOk) {\n   using event_e = fake_frame_source_t::event_e;\n   fake_frame_source_t source;"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "80c55e9db4ac4bb62c46dc0e7ed2cf10e2ddafd9daaea6d205e1b33cce642a98",
+   "output_tail": "x265 [info]: b-pyramid / weightp / weightb       : 0 / 0 / 0\nx265 [info]: References / ref-limit  cu / depth  : 1 / off / off\nx265 [info]: Rate Control / qCompress            : CRF-28.0 / 0.60\nx265 [info]: tools: rd=2 psy-rd=2.00 early-skip rskip mode=1 tmvp fast-intra\nx265 [info]: tools: strong-intra-smoothing deblock\nx265 [info]: frame I:      1, Avg QP:25.09  kb/s: 19.92   \n\nencoded 1 frames in 0.01s (118.79 fps), 19.92 kb/s, Avg QP:25.09"
+  },
+  {
+   "cmd": "uv run --no-project --with pytest python -m pytest -q verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "DESKLINK_LATENCY_FPS=120 DESKLINK_LATENCY_SECONDS=60 scripts/desklink_latency_bench.sh verify-120fps",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "DESKLINK_LATENCY_FPS=120 DESKLINK_LATENCY_SECONDS=180 scripts/desklink_latency_bench.sh verify-120fps-180s",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "docs/modules/macos-capture.md",
+   "line": 55,
+   "description": "保留代码改动的依据不成立。120fps@60Hz 判定为改善所用的噪声范围(0.07/0.75 ms)取自 60fps 的两次基线，违反改善判定规则第 2 条(噪声须取同参数的两次基线)；120fps 档位改动前后各只测了一次，没有同参数基线。我在同一提交 3fdb9f82 上用相同参数复测 180 秒，结果是 p50 5.75 / p95 9.00 ms，没有复现作者报告的改动后数值 5.27 / 7.43。与作者的改动前数值 5.55 / 9.67 相比，p50 升高 0.20 ms，超过噪声 0.07，按规则 4 应判为变差；p95 下降 0.67 ms，未超过噪声 0.75。按子任务步骤 4，无改善时应回退 sc_capture.mm 与 display.mm 的改动，或者补测 120fps 同参数基线后再判定。另外，同一文档第 112 行写明涉及抓屏循环等待或帧交接方式的改动本工具无法测量；compute_poll_interval 改的正是抓屏循环的等待超时，M3 结论只在局限中顺带提到这一点，没有据此调整判定。",
+   "evidence": "DESKLINK_LATENCY_FPS=120 DESKLINK_LATENCY_SECONDS=180 scripts/desklink_latency_bench.sh verify-120fps-180s -> capture_to_encoded p50_ms=5.75 p95_ms=9.00 duplicate_frames=127 (frames=10772)；60 秒复测：p50 5.79 / p95 10.07，duplicate_frames=54。作者测量表的 M3改动后-120fps@60Hz 行为 5.27 / 7.43；M3改动前-120fps@60Hz 行为 5.55 / 9.67。"
+  },
+  {
+   "severity": "minor",
+   "file": "src/platform/macos/desklink_frame_pacing.cpp",
+   "line": 33,
+   "description": "刷新率只排除了小于等于 0 的值，没有上下限。刷新率为极小正数(如 1e-9 Hz)时，最小帧间隔为 9e17 ns，抓屏实际上会停止出帧；NaN 与 Inf 能正确回退。CGDisplayModeGetRefreshRate 实际不会返回这类值，影响很小，可考虑把不合理的刷新率当作 0 处理。",
+   "evidence": "verify_probe/test_probe_verify.py::test_tiny_positive_refresh_rate_is_bounded 失败：assert 900000000000000000 <= 1000000000；其余 6 个探测用例通过，覆盖 59.94Hz、NaN、Inf、INT_MIN、INT_MAX 与 1fps 等输入"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/macos-capture.md",
+   "line": 7,
+   "description": "模块文档头部的状态仍是 \"规划中，尚未开始编码\"，与 M3 已编码、已测量的现状不符。",
+   "evidence": "grep -n 状态 docs/modules/macos-capture.md -> 7:> 状态：规划中，尚未开始编码"
+  },
+  {
+   "severity": "minor",
+   "file": "src/platform/macos/display.mm",
+   "line": 427,
+   "description": "run_capture_loop 的调用参数列表中间插入了一行解释性注释，不符合 AGENTS.md 第 6 节\"调用参数内部不得插入解释性注释\"的要求；可改为先用具名变量保存 poll interval，把注释写在该变量上方。",
+   "evidence": "git diff 2bb8d88e..3fdb9f82 -- src/platform/macos/display.mm：注释 // Longest wait for a frame ... 位于实参 process_frame 与 compute_poll_interval(...) 之间"
+  },
+  {
+   "severity": "minor",
+   "file": "tests/unit/platform/macos/test_desklink_frame_pacing.cpp",
+   "line": 42,
+   "description": "没有覆盖非整数刷新率(如 59.94Hz，此时会按 59.94 计算出 15015015 ns)，也没有覆盖帧率与刷新率相等的边界；ExtremeRates 用例只断言结果大于 0。验收点要求的六种情形均已覆盖。",
+   "evidence": "探测用例 test_fractional_refresh_rate_caps_slightly 通过，min_60_5994=15015015，现有单元测试未覆盖这一情形"
+  }
+ ],
+ "created_at": "2026-12-07T06:26:02Z"
+}
