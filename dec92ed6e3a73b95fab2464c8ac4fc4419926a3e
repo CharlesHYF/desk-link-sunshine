@@ -1,0 +1,122 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T3",
+ "verified_sha": "dec92ed6e3a73b95fab2464c8ac4fc4419926a3e",
+ "base_sha": "2bb8d88eda44159690908558674c9c9559783dbc",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:ce27112b-ab02-4180-a0fc-59dd3f7694bc",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:macos-latency:T3:dec92ed6e3a7",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 124,
+  "output_sha256": "60ef388bd3d969403e6364bf37d9b9bed08886c38e439dbdd234b5bb766cb9cf",
+  "output_tail": "CI 超过 900 秒被终止"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local > /tmp/t3v2_ci_local.log 2>&1; echo \"exit=$?\" >> /tmp/t3v2_ci_local.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "git cat-file -t 3fdb9f82",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "system_profiler SPDisplaysDataType",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "sysctl -n hw.model",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git show --stat --format='%H %s' 3fdb9f82",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "30d3fa766cdd14f14e9fc808ea09e9d792ae785d3023b87327ce7908b3f1fbea",
+   "output_tail": " src/platform/macos/desklink_frame_pacing.cpp       | 45 ++++++++++++++++\n src/platform/macos/desklink_frame_pacing.h         | 34 ++++++++++++\n src/platform/macos/display.mm                      | 15 ++++--\n src/platform/macos/sc_capture.mm                   | 11 +++-\n test_cases/unit/macos-capture.md                   |  3 +-\n .../platform/macos/test_desklink_frame_pacing.cpp  | 62 ++++++++++++++++++++++\n tests/unit/platform/macos/test_sc_capture_loop.mm  | 22 +++++++-\n 9 files changed, 212 insertions(+), 12 deletions(-)"
+  },
+  {
+   "cmd": "git merge-base --is-ancestor d4832611 upstream/master && echo in-upstream; git cat-file -e upstream/master:tests/unit/platform/macos/test_sc_capture_loop.mm && echo file-in-upstream-master",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "uv run --no-project --with pytest python -m pytest -q -s /Library/CodeProject/desk-link-sunshine/.charles-coding/wt/macos-latency/_review-T3-verify-2-dec92ed6/verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "../cmake-build-ci/tests/test_sunshine --gtest_filter='DeskLinkFramePacing.*:SCCaptureLoop.*' 2>&1 | tail -6; grep -E \"lint|校验|FAIL|ERROR\" /tmp/t3v2_ci_local.log | head -15",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "docs/modules/macos-capture.md",
+   "line": 64,
+   "description": "上游文件改动登记写'无。本项最终没有改动任何上游文件'，并称 test_sc_capture_loop.mm 是'本分支已有的测试文件'；实际该文件由上游提交 d4832611(#5511) 引入且存在于 upstream/master，本次提交修改了它(新增 wait_intervals、poll_interval 字段与 PollIntervalIsPassedToWaitFrame 用例)。违反 AGENTS.md 10.2 '每处上游文件改动登记在对应模块文档里'及验收点'上游文件改动登记'，同步上游时会按登记漏查该文件。",
+   "evidence": "git merge-base --is-ancestor d4832611 upstream/master -> in-upstream；git cat-file -e upstream/master:tests/unit/platform/macos/test_sc_capture_loop.mm -> file-in-upstream-master；git log --diff-filter=A 显示 d4832611 feat(macos): implement SCKit-based capture ... (#5511)"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/macos-capture.md",
+   "line": 139,
+   "description": "'M3试改后-120fps@60Hz-独立复测'行的帧间隔 p50/p95 为 '-'，验收要求测量表行含帧间隔 p50/p95 与重复帧数。",
+   "evidence": "测量表第 139 行: | ... | 5.75 / 9.00 | - | 127 |"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/macos-capture.md",
+   "line": 52,
+   "description": "结论写'60Hz 内置屏上'测量，但测量工具默认抓主显示器(display.mm:517 CGMainDisplayID)，本机主显示器为外接 P273U MAX(可选 50/60/70/72/75 Hz)，内置屏只支持 60Hz；测量时实际抓的屏未确认。本机确无 120Hz，跳过 120Hz 档有依据，但'显示器最高刷新率'档(75Hz)未测。",
+   "evidence": "verify_probe/test_probe_verify.py::test_main_display_is_builtin FAILED，输出 {3: {'is_main': True, 'is_builtin': False, 'current_rate': 60.0, 'all_rates': [50.0, 60.0, 70.0, 72.0, 75.0]}, 1: {'is_main': False, 'is_builtin': True, 'all_rates': [60.0]}}；test_no_display_supports_120hz PASSED"
+  },
+  {
+   "severity": "minor",
+   "file": "src/platform/macos/desklink_frame_pacing.cpp",
+   "line": 38,
+   "description": "display_refresh_rate 只判断 >0，没有合理下限；极小正值时 0.9e9/rate 为 inf，static_cast<int64_t> 属未定义行为(本机实测返回 INT64_MAX)。真实显示器不会给出这种值。",
+   "evidence": "probe 输出 'min_30_tiny': 9223372036854775807 (compute_minimum_frame_interval(30, 1e-300))；NaN/inf/INT_MIN/59.94Hz 均返回合理值"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/macos-capture.md",
+   "line": 54,
+   "description": "120fps 独立复测 p50 比改动前升高 0.20 ms，大于噪声 0.07 ms，按改善判定规则第 4 条应判'变差'，文档只写'不满足改善判定'；结论都是回退，不影响结果。",
+   "evidence": "测量表 5.55/9.67 -> 5.75/9.00；规则 4: 任一项增加量大于对应噪声范围判定为变差"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/macos-capture.md",
+   "line": 7,
+   "description": "模块文档状态行仍为'规划中，尚未开始编码'，与已合入的 T1、T3 代码不符，文档未同步。",
+   "evidence": "docs/modules/macos-capture.md:7"
+  },
+  {
+   "severity": "minor",
+   "file": "tests/unit/platform/macos/test_desklink_frame_pacing.cpp",
+   "line": 59,
+   "description": "缺少小数刷新率(如 59.94Hz)封顶用例，这是 compute_minimum_frame_interval 最常见的真实封顶场景；ExtremeRatesStillReturnPositiveIntervals 只断言 >0，断言偏弱。",
+   "evidence": "probe test_fractional_refresh_rate_caps_interval 通过(15015015 ns)，但正式测试无对应用例"
+  }
+ ],
+ "created_at": "2026-12-07T07:27:34Z"
+}
