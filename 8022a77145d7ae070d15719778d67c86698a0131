@@ -1,0 +1,113 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "8022a77145d7ae070d15719778d67c86698a0131",
+ "base_sha": "89be477e5caeb6724b6ba83e515d7134b36dde9e",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:bcfcc95c-88b6-4cf6-b260-cec2f17b6d8b",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:macos-latency:T1:8022a77145d7",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 124,
+  "output_sha256": "60ef388bd3d969403e6364bf37d9b9bed08886c38e439dbdd234b5bb766cb9cf",
+  "output_tail": "CI 超过 900 秒被终止"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 89be477e5caeb6724b6ba83e515d7134b36dde9e..8022a77145d7ae070d15719778d67c86698a0131",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "707502e69a07c0fbb33350f5a6143198dddac11c965f45c5e5f1f66176df29fc",
+   "output_tail": " src/platform/macos/desklink_latency_stats.cpp      |  87 ++++++\n src/platform/macos/desklink_latency_stats.h        |  67 +++++\n test_cases/unit/macos-capture.md                   |  14 +-\n .../platform/macos/test_desklink_latency_bench.mm  | 294 +++++++++++++++++++++\n .../platform/macos/test_desklink_latency_stats.cpp | 179 +++++++++++++\n tools/macos-latency-bench/README.md                |  18 ++\n .../macos-latency-bench/desklink_motion_window.mm  |  72 +++++\n 11 files changed, 906 insertions(+), 4 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local > /tmp/verify_t1_ci_local.log 2>&1; echo \"EXIT=$?\" >> /tmp/verify_t1_ci_local.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "cd cmake-build-ci/tests && ./test_sunshine --gtest_filter='SystemTrayVisualTest.*'",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make ci-local > /tmp/verify_t1_ci_local_2.log 2>&1; echo \"EXIT=$?\"",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "418a5c17f33c70e99b0cc0a07fce69191489cfedc94164bfa903785777c5bd4b",
+   "output_tail": "EXIT=0"
+  },
+  {
+   "cmd": "python3 -I verify_probe/test_probe_verify.py -v",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "817301f3c69b71571a84486dee458dc710eeac3ea36bcb58513e7edde99c2331",
+   "output_tail": "    self.assertFalse(is_motion_alive_after_1s, \"SIGTERM 后 1 秒辅助程序仍在运行，trap 要等前台用例结束才执行\")\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: True is not false : SIGTERM 后 1 秒辅助程序仍在运行，trap 要等前台用例结束才执行\n\n----------------------------------------------------------------------\nRan 5 tests in 19.211s\n\nFAILED (failures=1)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "Makefile",
+   "line": 3,
+   "description": "本次提交改了 Makefile：新增 latency-bench 目标并修改 .PHONY，但文件头的修改日期仍是 2026-12-05，没有更新为当天 2026-12-07。这违反 AGENTS.md 第 3 节的硬约束：修改日期在本次真改了文件时更新为当天。scripts/check.sh 不校验日期值，所以 lint 没有拦截。",
+   "evidence": "head -5 Makefile 输出 '# 修改日期：2026-12-05'；git log --format='%h %ad' --date=short -- Makefile 显示 8022a771 2026-12-07 改了该文件；git diff 89be477e..8022a771 -- Makefile 只有 .PHONY 与 latency-bench 两处改动，日期行未动"
+  },
+  {
+   "severity": "minor",
+   "file": "scripts/desklink_latency_bench.sh",
+   "line": 30,
+   "description": "trap cleanup EXIT INT TERM 在收到 INT/TERM 后只执行 cleanup，脚本不会退出。bash 要等前台的 test_sunshine 结束后才执行 trap，执行完又继续往下跑。结果是：脚本单独收到 SIGTERM 时，运动画面窗口和基准用例会继续运行到采样结束(默认 180 秒)；之后临时目录已被删除，后续 grep 报 No such file，最后打印的是误导性的'用例被跳过'提示。建议 trap 里在 cleanup 后显式 exit，并先终止前台用例进程。",
+   "evidence": "verify_probe/test_probe_verify.py::test_sigterm_closes_motion_promptly 失败：[probe] motion_alive_1s_after_TERM=True exit=1 exit_after_s=6.4；stderr 末尾为 'grep: .../bench_result.txt: No such file or directory' 与 '[NG] 基准没有产生测量结果(用例被跳过...)'"
+  },
+  {
+   "severity": "minor",
+   "file": "tests/unit/platform/macos/test_desklink_latency_bench.mm",
+   "line": 253,
+   "description": "帧间隔只在编码成功且有时间戳时记录，previous_timestamp 也只在这时更新。一旦 convert 或 encode_frame 失败，下一个样本就跨越两帧，与子任务说明的'相邻真实抓屏帧 frame_timestamp 间隔'不一致。META 里的 frames 取 frame_index，包含编码返回空数据的帧，'帧数'列的定义在模块文档里也没有说明。",
+   "evidence": "代码阅读：第 241 行 encoded_frame.data.empty() 时直接 return，第 248-253 行的 frame_interval.add_sample 与 previous_timestamp 更新都排在其后；基线实跑的 encode_failures 为 0，所以已有数据不受影响"
+  },
+  {
+   "severity": "minor",
+   "file": "tools/macos-latency-bench/desklink_motion_window.mm",
+   "line": 23,
+   "description": "运动画面窗口放在 [NSScreen mainScreen]，也就是有键盘焦点窗口所在的屏幕；基准抓的是 CGMainDisplayID() 主显示器(display.mm 默认值)。多显示器且焦点在副屏时，运动画面不在被抓的屏幕上，测量会退化成静止屏幕。应改用 [NSScreen screens].firstObject，或按 CGMainDisplayID 匹配屏幕。",
+   "evidence": "src/platform/macos/display.mm 的 display() 默认 'CGDirectDisplayID display_id = CGMainDisplayID();'，motion_window.mm:23 使用 mainScreen"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/macos-capture.md",
+   "line": 7,
+   "description": "模块文档头的状态仍写'规划中，尚未开始编码'，但本提交已经新增测量工具代码、测量方法与测量表，状态已过期。另外，改善判定规则第 6 条写明'待负责人评审后补进 decisions'，子任务说明要求的'见 decisions'尚未落实，需要负责人确认。",
+   "evidence": "grep -n '状态：' docs/modules/macos-capture.md -> 7:> 状态：规划中，尚未开始编码"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/unit/macos-capture.md",
+   "line": 14,
+   "description": "MC-010 的实际结果写'916 个用例通过，含 DeskLinkLatencyStats 7 个用例'，但交付代码里 DeskLinkLatencyStats 有 12 个用例，全量为 921 个通过；该行是中间版本的记录，与最终提交不一致。",
+   "evidence": "make ci-local 第二次运行输出 '[  PASSED  ] 921 tests.' 与 '12 tests from DeskLinkLatencyStats'"
+  },
+  {
+   "severity": "minor",
+   "file": "tests/unit/platform/macos/test_desklink_latency_bench.mm",
+   "line": 157,
+   "description": "说明 report_skip_reason 的块注释写在 std::string skip_reason; 的上方，与被说明的 lambda 之间隔了一条语句，不符合'说明性注释写在被说明对象的上一行'；内容只有一行，应改用 // 并紧贴 lambda。",
+   "evidence": "第 156-160 行：/** 跳过用例前把原因打印到标准输出... */ 之后是 std::string skip_reason; 再之后才是 auto report_skip_reason = ..."
+  }
+ ],
+ "created_at": "2026-12-07T04:41:40Z"
+}
