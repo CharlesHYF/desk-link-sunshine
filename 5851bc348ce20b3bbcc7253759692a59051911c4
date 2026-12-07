@@ -1,0 +1,110 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T2",
+ "verified_sha": "5851bc348ce20b3bbcc7253759692a59051911c4",
+ "base_sha": "c614f526466a6b5cb68e1715261c62c8fd22538f",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:bdde5bb0-c03f-41ef-aec9-9a5033afab53",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:macos-latency:T2:5851bc348ce2",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "27108e2ae9a624021e16d6b1fbcf7a9a4bde9bbf02f4b4d330808ff9d6856772",
+  "output_tail": "x265 [info]: b-pyramid / weightp / weightb       : 0 / 0 / 0\nx265 [info]: References / ref-limit  cu / depth  : 1 / off / off\nx265 [info]: Rate Control / qCompress            : CRF-28.0 / 0.60\nx265 [info]: tools: rd=2 psy-rd=2.00 early-skip rskip mode=1 tmvp fast-intra\nx265 [info]: tools: strong-intra-smoothing deblock\nx265 [info]: frame I:      1, Avg QP:25.09  kb/s: 19.92   \n\nencoded 1 frames in 0.00s (273.07 fps), 19.92 kb/s, Avg QP:25.09"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local > /tmp/t2verify_ci_local.log 2>&1; echo \"exit=$?\" >> /tmp/t2verify_ci_local.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link-sunshine/.charles-coding/wt/macos-latency/_review-T2-verify-1-5851bc34 && uvx pytest -q -s verify_probe/test_probe_verify.py -p no:cacheprovider 2>&1 | tail -40",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git diff --stat c614f526466a6b5cb68e1715261c62c8fd22538f..5851bc348ce20b3bbcc7253759692a59051911c4; git log --oneline c614f526..5851bc34",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "93f9a1b3681c0600e34f23b1d24af1475223667f7a888905d8344ab275f9a929",
+   "output_tail": " src/platform/macos/desklink_vt_session.cpp         | 146 +++++++++++++++++\n src/platform/macos/desklink_vt_session.h           | 123 ++++++++++++++\n src/platform/macos/vt_encoder.mm                   |   4 +-\n test_cases/unit/macos-capture.md                   |   6 +-\n .../platform/macos/test_desklink_vt_session.mm     | 176 +++++++++++++++++++++\n 7 files changed, 507 insertions(+), 10 deletions(-)\n5851bc34 Merge branch 'feature/macos-latency' into agents/feature/macos-latency-2\nd2442d70 feat(macos-capture): 核验硬件编码并输出低延迟会话属性日志"
+  },
+  {
+   "cmd": "sed -n '1359,1362p;1617,1622p;3725,3730p;3742,3745p;3792,3816p' src/video.cpp; echo ----; sed -n '541,550p;756,760p;1744,1746p' src/config.cpp; echo ----; sed -n '154,157p' src_assets/common/assets/web/configs/config_tabs.json",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git show d2442d70:docs/modules/macos-capture.md | grep -n \"^| 2026-12-07\" ; git log --oneline -1 2bb8d88e; git merge-base --is-ancestor 2bb8d88e d2442d70 && echo ancestor",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7758266c79cd366542db447236c3e71c209692adcb988bf3e372c3efbea5c0db",
+   "output_tail": "151:| 2026-12-07 | 89be477e | 基线-第1次 | Apple M5 / macOS 26.5.1 | h264 | 1920x1080@60 | 180 秒 | 10709 | 5.30 / 7.83 | 16.72 / 18.18 | 41 |\n152:| 2026-12-07 | 89be477e | 基线-第2次 | Apple M5 / macOS 26.5.1 | h264 | 1920x1080@60 | 180 秒 | 10725 | 5.23 / 8.58 | 16.75 / 18.77 | 15 |\n153:| 2026-12-07 | 2bb8d88e | M1M2改动前 | Apple M5 / macOS 26.5.1 | h264 | 1920x1080@60 | 180 秒 | 10792 | 5.03 / 6.58 | 16.65 / 17.97 | 1 |\n154:| 2026-12-07 | 2bb8d88e | M1M2改动后 | Apple M5 / macOS 26.5.1 | h264 | 1920x1080@60 | 180 秒 | 10797 | 5.08 / 6.18 | 16.67 / 18.18 | 0 |\n155:| 2026-12-07 | 2bb8d88e | M1M2改动前 | Apple M5 / macOS 26.5.1 | hevc | 1920x1080@60 | 180 秒 | 10718 | 5.55 / 8.04 | 16.67 / 18.50 | 42 |\n156:| 2026-12-07 | 2bb8d88e | M1M2改动后 | Apple M5 / macOS 26.5.1 | hevc | 1920x1080@60 | 180 秒 | 10794 | 5.43 / 7.86 | 16.66 / 17.99 | 2 |\n2bb8d88e merge: T1 本机延迟测量工具：抓屏到编码完成耗时分布与 p50/p95\nancestor"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "tests/unit/platform/macos/test_desklink_vt_session.mm",
+   "line": 70,
+   "description": "真实会话用例在 init_encoder 返回 false 时一律 GTEST_SKIP。现在 init() 的返回值就是 verify_session 的核验结果(vt_encoder.mm:123)，所以核验失败和无法创建会话走的是同一个 false。验收点要求只在无法创建硬件会话时 SKIPPED。按现在的写法，如果硬件判定出回归，例如删掉 -12900 例外后本机所有低延迟会话都被拒绝，Sunshine 会按 video.cpp:3794-3815 回落 libx264，而这两个用例只显示 SKIPPED，CI 仍然全绿。用例检测不到它要守住的问题。修复方法：跳过前先清空并检查 get_last_session_report。报告存在而 init_encoder 返回 false，说明会话已创建但核验未通过，应判 FAIL；只有报告不存在时才 SKIP。",
+   "evidence": "verify_probe/test_probe_verify.py::test_real_session_skips_on_verify_failure 失败(AssertionError: 核验失败时用例被跳过而不是失败)。代码路径：vt_encoder.mm:123 `return desklink::vt::verify_session(...)` -> vt_encoder.mm:383-385 `if (!session->init(...)) { session.reset(); return false; }` -> test_desklink_vt_session.mm:70-72 `if (!encode_device->init_encoder(...)) { GTEST_SKIP() ... }`"
+  },
+  {
+   "severity": "minor",
+   "file": "src/platform/macos/desklink_vt_session.cpp",
+   "line": 77,
+   "description": "与子任务说明不一致：说明要求值为 false 或读取失败都按不可用处理，验收也要求读回 UsingHardwareAcceleratedVideoEncoder=true。实现增加了一个例外：低延迟码控会话读取返回 -12900 且创建时要求硬件编码，就按可用处理。本机探测证实低延迟会话确实不支持读取这个属性，如果严格按说明实现，所有会话都会被拒绝，所以这个偏离有依据，模块文档里也标了待负责人确认。仍需负责人明确接受。另外，读回 true 的标准码控路径没有任何自动化用例覆盖。",
+   "evidence": "verify_probe/test_probe_verify.py::test_low_latency_hardware_property_unsupported 通过。探测输出：`CASE codec=h264 low_latency=1 create=0 ... hw=status:-12900 realtime=true reorder=false ... supported_hw=0`、`CASE codec=hevc low_latency=1 ... hw=status:-12900 ... supported_hw=0`；标准码控 `hw=true supported_hw=1`"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/macos-capture.md",
+   "line": 7,
+   "description": "M1、M2 已经落地，但模块文档头部的状态仍写着\"规划中，尚未开始编码\"，没有更新。",
+   "evidence": "docs/modules/macos-capture.md 第 7 行：`> 状态：规划中，尚未开始编码；每个优化项开工前先补全本文件对应小节并评审`"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/macos-capture.md",
+   "line": 26,
+   "description": "文档引用的 vt_encoder.mm 行号与当前代码对不上：RequireHardwareAcceleratedVideoEncoder 的设置在 253 行，文档写 251 行，那里只是注释；AllowFrameReordering 的设置在 77 行，文档写 76 行。video.cpp 与 config.cpp 的行号引用已核对，内容一致。",
+   "evidence": "sed 输出：vt_encoder.mm:253 `CFDictionarySetValue(specification, kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder, kCFBooleanTrue);`，vt_encoder.mm:77 `set_property(kVTCompressionPropertyKey_AllowFrameReordering, ...)`"
+  },
+  {
+   "severity": "minor",
+   "file": "src/platform/macos/desklink_vt_session.cpp",
+   "line": 19,
+   "description": "生产代码里加了进程级可变全局变量 last_report 和互斥锁，只是为了让测试能通过 get_last_session_report 取到报告。每个会话都会覆盖它，而且测试之间没有清空，可能读到上一个用例留下的报告。",
+   "evidence": "desklink_vt_session.cpp:19-20 `std::mutex last_report_mutex; std::optional<session_report_t> last_report;`；desklink_vt_session.h:117 注释写明\"供测试读取\""
+  },
+  {
+   "severity": "minor",
+   "file": "src/platform/macos/desklink_vt_session.cpp",
+   "line": 31,
+   "description": "不符合 AGENTS.md 第 5 节\"完整代码块与相邻同级语句之间留空行\"：copy_property、read_bool_property、read_int_property 里的 if 块后面紧跟 return 或下一条语句，中间没有空行。check.sh 不检查 .cpp，所以没被拦下。",
+   "evidence": "desklink_vt_session.cpp:28-31 `if (status != noErr) { return nullptr; }` 后直接 `return value;`；38-41、51-56 同样没有空行"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/macos-capture.md",
+   "line": 199,
+   "description": "验收要求测量表给 M1、M2 各追加改动前后一行，实际合并成了\"M1M2改动前/改动后\"四行，无法分开看 M1 和 M2 各自的影响。这次 M2 已回退，最终代码只有 M1 的改动，但\"改动后\"那一行测的是还带着 MaxFrameDelayCount 设置的版本，表里没写清楚。",
+   "evidence": "测量表新增行：`| 2026-12-07 | 2bb8d88e | M1M2改动前 | ... h264 ...`、`| ... | M1M2改动后 | ... hevc ...`"
+  }
+ ],
+ "created_at": "2026-12-07T12:24:51Z"
+}
