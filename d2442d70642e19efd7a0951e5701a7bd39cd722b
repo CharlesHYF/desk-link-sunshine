@@ -1,0 +1,94 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T2",
+ "verified_sha": "d2442d70642e19efd7a0951e5701a7bd39cd722b",
+ "base_sha": "2bb8d88eda44159690908558674c9c9559783dbc",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:947ea0fe-2774-4842-928a-d4961e3ff26a",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:macos-latency:T2:d2442d70642e",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "08b20972155391133e4ae3f7034dacbd3c00f22508fa65b60923927f55e69542",
+  "output_tail": "x265 [info]: b-pyramid / weightp / weightb       : 0 / 0 / 0\nx265 [info]: References / ref-limit  cu / depth  : 1 / off / off\nx265 [info]: Rate Control / qCompress            : CRF-28.0 / 0.60\nx265 [info]: tools: rd=2 psy-rd=2.00 early-skip rskip mode=1 tmvp fast-intra\nx265 [info]: tools: strong-intra-smoothing deblock\nx265 [info]: frame I:      1, Avg QP:25.09  kb/s: 19.92   \n\nencoded 1 frames in 0.01s (175.69 fps), 19.92 kb/s, Avg QP:25.09"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 2bb8d88eda44159690908558674c9c9559783dbc..d2442d70642e19efd7a0951e5701a7bd39cd722b",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "25fb8d709b4f57f8a5528dbf2afb97405db1a3cd3a5efedf10d3a304b68d237d",
+   "output_tail": " cmake/compile_definitions/macos.cmake              |   2 +\n docs/modules/macos-capture.md                      |  60 ++++++-\n src/platform/macos/desklink_vt_session.cpp         | 146 +++++++++++++++++\n src/platform/macos/desklink_vt_session.h           | 123 ++++++++++++++\n src/platform/macos/vt_encoder.mm                   |   4 +-\n test_cases/unit/macos-capture.md                   |   6 +-\n .../platform/macos/test_desklink_vt_session.mm     | 176 +++++++++++++++++++++\n 7 files changed, 507 insertions(+), 10 deletions(-)"
+  },
+  {
+   "cmd": "git diff 2bb8d88eda44159690908558674c9c9559783dbc..d2442d70642e19efd7a0951e5701a7bd39cd722b",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "ac745cfffb6000b8965057b1d697a6735e7953f50c04ee7c4ed9380e5b1e18cb",
+   "output_tail": "+TEST(DeskLinkVtSession, RealH264SessionIsHardwareLowLatency) {\n+  expect_hardware_low_latency_session(0, \"h264\");\n+}\n+\n+TEST(DeskLinkVtSession, RealHevcSessionIsHardwareLowLatency) {\n+  expect_hardware_low_latency_session(1, \"hevc\");\n+}\n+#endif"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "838a291785c779bf23d24b8156f0238d05bed88211ab7633c2dd991913e54fc0",
+   "output_tail": "x265 [info]: b-pyramid / weightp / weightb       : 0 / 0 / 0\nx265 [info]: References / ref-limit  cu / depth  : 1 / off / off\nx265 [info]: Rate Control / qCompress            : CRF-28.0 / 0.60\nx265 [info]: tools: rd=2 psy-rd=2.00 early-skip rskip mode=1 tmvp fast-intra\nx265 [info]: tools: strong-intra-smoothing deblock\nx265 [info]: frame I:      1, Avg QP:25.09  kb/s: 19.92   \n\nencoded 1 frames in 0.01s (141.70 fps), 19.92 kb/s, Avg QP:25.09"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "6e5fac67735c20610aa99be37687d8bf39f0e61022b20ab606da208719602ce1",
+   "output_tail": "codec=h264 low_latency=1 hw_status=-12900 hw_value=-1 encoder_id_status=0 encoder_id=com.apple.videotoolbox.videoencoder.h264.rtvc set_max_frame_delay_status=-12900\ncodec=h264 low_latency=0 hw_status=0 hw_value=1 encoder_id_status=0 encoder_id=com.apple.videotoolbox.videoencoder.ave.avc set_max_frame_delay_status=-12900\ncodec=hevc low_latency=1 hw_status=-12900 hw_value=-1 encoder_id_status=0 encoder_id=com.apple.videotoolbox.videoencoder.hevc.rtvc set_max_frame_delay_status=-12900\ncodec=hevc low_latency=0 hw_status=0 hw_value=1 encoder_id_status=0 encoder_id=com.apple.videotoolbox.videoencoder.ave.hevc set_max_frame_delay_status=-12900\n"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "src/platform/macos/desklink_vt_session.cpp",
+   "line": 236,
+   "description": "The M1 check does not actually test anything on the code path production uses. On Apple Silicon, H.264 and HEVC both take the low-latency rate-control path, and reading UsingHardwareAcceleratedVideoEncoder there always returns -12900. verify_hardware_session treats -12900 as available when hardware was required, so this check can never reject a session on that path. The acceptance point 'read back UsingHardwareAcceleratedVideoEncoder=true' cannot be met on that path either. The commit documents this deviation and marks it for owner confirmation, so it is not blocking, but the owner must make that decision. EncoderID is readable on low-latency sessions (com.apple.videotoolbox.videoencoder.h264.rtvc / hevc.rtvc) and could serve as extra evidence, though the ID alone does not prove the encoder is hardware.",
+   "evidence": "python3 verify_probe/test_probe_verify.py: codec=h264 low_latency=1 hw_status=-12900 hw_value=-1 encoder_id_status=0 encoder_id=com.apple.videotoolbox.videoencoder.h264.rtvc; codec=h264 low_latency=0 hw_status=0 hw_value=1; HEVC behaves the same. This confirms the commit's measured conclusion."
+  },
+  {
+   "severity": "minor",
+   "file": "src/platform/macos/desklink_vt_session.cpp",
+   "line": 236,
+   "description": "verify_session always passes is_hardware_required=true and never uses is_low_latency_rate_control to limit the exception. A standard rate-control session that returns -12900 would therefore also be accepted. The module doc (M1 feature description) describes this as the 'only exception' for low-latency rate-control sessions, so the code is looser than the doc. Today standard sessions read back status=0, so there is no impact in practice.",
+   "evidence": "desklink_vt_session.cpp:236 verify_hardware_session(report.hardware, true); docs/modules/macos-capture.md:26 '唯一例外...低延迟码控会话不支持该属性'"
+  },
+  {
+   "severity": "minor",
+   "file": "tests/unit/platform/macos/test_desklink_vt_session.mm",
+   "line": 503,
+   "description": "No test covers the rejection path where init_encoder returns false because verify_session returns false. The real-session tests only check the success path. Hardcoding the vt_encoder.mm call point to return true would still pass every test. Only the pure decision functions have fake-data coverage.",
+   "evidence": "Code reading: the Real* tests only run asserts after init_encoder succeeds and skip on failure; no test injects a hardware read of false."
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/macos-capture.md",
+   "line": 7,
+   "description": "Several parts of the module doc are out of date. The status line still says '规划中，尚未开始编码' (planning, coding not started). The cited line numbers vt_encoder.mm:251 (lines 17 and 26) and :76 (line 78) became 253 and 77 after this commit added an include. The measurement table merges M1 and M2 into 'M1M2改动前/后' rows instead of separate before/after rows for each. It also does not say whether the 'after' run still had the MaxFrameDelayCount setting in place.",
+   "evidence": "grep -n 'vt_encoder.mm:[0-9]*' docs/modules/macos-capture.md; vt_encoder.mm:253 holds the RequireHardwareAcceleratedVideoEncoder setting and :77 holds AllowFrameReordering"
+  },
+  {
+   "severity": "minor",
+   "file": "src/platform/macos/desklink_vt_session.cpp",
+   "line": 127,
+   "description": "Production code keeps a global last_report plus a mutex only so tests can read it through get_last_session_report. Every session creation copies and stores the report. The overhead is small, but test-only state now lives in the production path.",
+   "evidence": "desklink_vt_session.cpp:127-128, 245-246, 250-253"
+  }
+ ],
+ "created_at": "2026-12-07T12:09:34Z"
+}
