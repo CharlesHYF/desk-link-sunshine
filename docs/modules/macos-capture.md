@@ -2,8 +2,8 @@
 > 模块职责：在 DeskLink 的 Sunshine 分支里逐项检查并优化 macOS 被控端从抓屏、编码到输入注入的延迟
 > 负责人：Claude Opus 5.5
 > 需求来源：DeskLink `docs/prd.md` 3.12 macOS 被控端延迟优化；防窥模式路线 B 见 3.10
-> 关联代码：`src/platform/macos/sc_capture.mm`、`src/platform/macos/vt_encoder.mm`、`src/platform/macos/display.mm`、`src/platform/macos/input.cpp`、`src/platform/macos/desklink_latency_stats.cpp`、`src/platform/macos/desklink_vt_session.cpp`、`scripts/desklink_latency_bench.sh`、`tools/macos-latency-bench/`
-> 关联测试：`tests/unit/platform/macos/test_desklink_vt_session.mm`、`tests/unit/platform/macos/test_vt_encoder.mm`、`tests/unit/platform/macos/test_sc_capture_loop.mm`、`tests/unit/platform/macos/test_desklink_latency_stats.cpp`、`tests/unit/platform/macos/test_desklink_latency_bench.mm`
+> 关联代码：`src/platform/macos/sc_capture.mm`、`src/platform/macos/vt_encoder.mm`、`src/platform/macos/display.mm`、`src/platform/macos/input.cpp`、`src/platform/macos/desklink_latency_stats.cpp`、`src/platform/macos/desklink_vt_session.cpp`、`src/platform/macos/desklink_frame_pacing.cpp`、`scripts/desklink_latency_bench.sh`、`tools/macos-latency-bench/`
+> 关联测试：`tests/unit/platform/macos/test_desklink_vt_session.mm`、`tests/unit/platform/macos/test_vt_encoder.mm`、`tests/unit/platform/macos/test_sc_capture_loop.mm`、`tests/unit/platform/macos/test_desklink_latency_stats.cpp`、`tests/unit/platform/macos/test_desklink_latency_bench.mm`、`tests/unit/platform/macos/test_desklink_frame_pacing.cpp`
 > 状态：规划中，尚未开始编码；每个优化项开工前先补全本文件对应小节并评审
 
 ## 总体要求
@@ -81,6 +81,30 @@ VideoToolbox 初始化失败后，Sunshine 会回落 libx264，配置 `encoder=v
 ### 功能描述
 测量抓屏回调到编码提交的间隔分布，确认没有成批送帧；必要时按显示器刷新率调整 `minimumFrameInterval` 与抓屏循环的等待策略。
 
+### 入参与返回
+纯函数放在 `src/platform/macos/desklink_frame_pacing.*`，命名空间 `desklink::pacing`，不依赖 ScreenCaptureKit，可单元测试。
+| 函数 | 入参 | 返回 |
+| ---- | ---- | ---- |
+| `compute_minimum_frame_interval` | 请求帧率(int)、显示器刷新率(double，Hz，取不到传 0) | 目标间隔的 0.9 倍(纳秒)；请求帧率高于刷新率时按刷新率计算；刷新率小于等于 0 时按请求帧率；请求帧率小于等于 0 按 60 |
+| `compute_poll_interval` | 请求帧率(int) | 一个帧周期(纳秒)，作为抓屏循环等待新帧的超时；请求帧率小于等于 0 按 60 |
+
+两个函数目前只有单元测试调用，`sc_capture.mm` 与 `display.mm` 保持上游原样(见下方结论)。`run_capture_loop` 的返回值语义(ok/reinit)、`src/video.cpp` 的重复帧逻辑、`queueDepth` 均未改动。若以后接入，刷新率经 `CGDisplayCopyDisplayMode` 与 `CGDisplayModeGetRefreshRate` 获取，部分内置屏返回 0 时按请求帧率处理。
+
+### 测量结论
+先测后改：60Hz 内置屏上 60 fps 请求的帧间隔 p50 16.69 ms、p95 18.14 ms，重复帧 0，没有成批送帧；120 fps 请求(显示器只有 60Hz，实际仍约 60 fps 出帧)帧间隔 p50 16.77 ms、p95 18.44 ms。测量数据见文末测量表的 M3 行。
+- 60 fps@60Hz：试改后与改动前相差在噪声内(p50 +0.05 ms，p95 -0.21 ms)，无明显变化；两个函数在该档位算出的值与原固定值相同。
+- 120 fps 请求@60Hz：试改后单次测量 p50 5.55 到 5.27 ms、p95 9.67 到 7.43 ms，但该档位改动前后各只测一次，没有同参数两次基线，噪声范围无法按规则 2 确定。独立复测同一提交(180 秒)得 p50 5.75 / p95 9.00 ms、重复帧 127，没有复现 5.27 / 7.43；与改动前 5.55 / 9.67 相比 p50 升高 0.20 ms，p95 下降 0.67 ms，不满足改善判定。
+- 代价：等待超时由 16.7 ms 缩短到 8.3 ms，重复帧数由 0 增至 127 到 147(180 秒内约 1.2% 到 1.4%)，流水线会多补发重复帧。
+- 方法局限：测量工具在抓屏回调内同步编码，不含抓屏线程到编码线程的队列交接；`compute_poll_interval` 改变的是抓屏循环等待超时，属于本工具无法测量的一类(见"与串流路径的差异")，只凭本工具的数据不能证明它降低了串流延迟。
+
+### 保留或回退
+回退：`sc_capture.mm` 与 `display.mm` 恢复为上游原样，不保留代码改动。原因：60 fps@60Hz 无变化；120 fps 请求档位的改善没有被同参数复测证实；改动涉及的抓屏循环等待超时本工具无法测量，且会增加重复帧。
+保留：`desklink_frame_pacing.*` 纯函数、`test_desklink_frame_pacing.cpp` 与 `PollIntervalIsPassedToWaitFrame` 用例，作为后续有异步路径测量或 120Hz 显示器时重新评估的基础；它们不影响运行行为。
+重新评估的前提：具备异步队列路径的测量，或接入 120Hz 显示器后测 60 fps@120Hz。
+
+### 上游文件改动登记
+只有一处：`tests/unit/platform/macos/test_sc_capture_loop.mm`，来自上游提交 d4832611(上游 PR #5511 引入 SCKit 抓屏)，同步上游时需逐项核对。改动内容：`fake_frame_source_t` 新增 `wait_intervals` 记录并修改 `wait_frame` 的签名以接收超时，`fake_pipeline_t` 新增 `poll_interval` 字段(默认 1ms)，新增用例 `PollIntervalIsPassedToWaitFrame`，原有用例断言不变。`sc_capture.mm` 与 `display.mm` 已回退，与上游一致，没有改动。
+
 ## M4 防 App Nap
 ### 功能描述
 串流会话开始时以 `NSActivityUserInitiated` 与 `NSActivityLatencyCritical` 声明活动，会话结束时结束声明。
@@ -92,6 +116,28 @@ VideoToolbox 初始化失败后，Sunshine 会回落 libx264，配置 `encoder=v
 ## M6 输入注入
 ### 功能描述
 测量控制端输入到被控端事件投递的耗时，检查高频鼠标移动时是否丢事件或合并过度。
+
+### 检查方法
+基准用例 `DeskLinkInputBench.MouseMove`(`tests/unit/platform/macos/test_desklink_input_bench.mm`)用 `platf::input()` 创建输入上下文，以 1000 Hz 调用 `platf::move_mouse`，持续 `DESKLINK_INPUT_SECONDS` 秒(默认 30)。同时用 `kCGHIDEventTap` 上的 listen-only `CGEventTap` 统计 mouseMoved 事件数与 `kCGMouseEventDeltaX` 累计值。运行方法与权限见 `tools/macos-latency-bench/desklink_input_bench.md`。
+
+### 检查结论
+2026-12-07 本机(Apple M5、macOS 26.5.1)实跑 30 秒：
+- 单次 `platf::move_mouse` 调用耗时 p50 0.35 ms、p95 2.63 ms、均值 0.65 ms、最大 66.37 ms，样本 30000 个。
+- 发送 30000 个事件，监听到 30000 个，没有丢事件。
+- 带符号位移总和发送 0、接收 0；位移绝对值总和发送 60000、接收 60000，没有合并，也没有位移丢失。
+- 同日更早一次 30 秒实跑 p50 0.25 ms、p95 1.13 ms，两次接收数与位移都与发送一致，调用耗时随机器负载有波动。
+- 用例断言接收事件数不小于发送数、接收位移绝对值总和不小于发送值，缺失即 FAIL。
+- 结论：1000 Hz 鼠标移动在本机没有丢事件，也没有被合并。未发现需要修改实现的缺陷。
+
+### 依据
+- 注入路径：`platf::move_mouse` 转发到 `virtualhid::move_mouse`(`src/platform/virtualhid_input.cpp:1184-1185`)，再调用 `lvh::Mouse::move_relative`(`src/platform/virtualhid_input.cpp:900-903`)；`src/platform/macos/input.cpp` 只提供鼠标位置与能力查询，不参与注入。
+- 原始输出：`DESKLINK_LATENCY label=input_move_mouse_call samples=30000 min_ms=0.15 max_ms=66.37 mean_ms=0.65 p50_ms=0.35 p95_ms=2.63` 与 `DESKLINK_INPUT seconds=30 send_rate_hz=1000 elapsed_s=30.00 sent_events=30000 received_events=30000 sent_signed_dx=0 received_signed_dx=0 sent_abs_dx=60000 received_abs_dx=60000`。
+
+### 检查范围的限制
+- 调用耗时只含提交给 libvirtualhid 的同步调用，不含事件到达应用的时延。
+- 事件监听位于 HID 事件入口，证明事件已进入系统事件流，不证明每个应用都收到。
+- 最大值 66.37 ms 是单个样本，p95 为 2.63 ms，没有定位到原因；调用内部是 libvirtualhid 的实现，不在本任务范围内。
+- 只在单机单次 30 秒上实跑，没有在高负载(抓屏与编码同时运行)下测量。
 
 ## 测量方法
 ### 功能描述
@@ -154,5 +200,11 @@ VideoToolbox 编码器带 `PARALLEL_ENCODING` 标志(`src/video.cpp:1599`)，串
 | 2026-12-07 | 2bb8d88e | M1M2改动后 | Apple M5 / macOS 26.5.1 | h264 | 1920x1080@60 | 180 秒 | 10797 | 5.08 / 6.18 | 16.67 / 18.18 | 0 |
 | 2026-12-07 | 2bb8d88e | M1M2改动前 | Apple M5 / macOS 26.5.1 | hevc | 1920x1080@60 | 180 秒 | 10718 | 5.55 / 8.04 | 16.67 / 18.50 | 42 |
 | 2026-12-07 | 2bb8d88e | M1M2改动后 | Apple M5 / macOS 26.5.1 | hevc | 1920x1080@60 | 180 秒 | 10794 | 5.43 / 7.86 | 16.66 / 17.99 | 2 |
+| 2026-12-07 | 2bb8d88e | M6-鼠标1000Hz-30秒(调用耗时 p50 0.35 / p95 2.63 ms，发送 30000 / 接收 30000) | Apple M5 / macOS 26.5.1 | - | - | 30 秒 | - | - | - | - |
+| 2026-12-07 | 2bb8d88e | M3改动前-60fps@60Hz | Apple M5 / macOS 26.5.1 | h264 | 1920x1080@60 | 180 秒 | 10793 | 5.26 / 8.22 | 16.69 / 18.14 | 0 |
+| 2026-12-07 | 2bb8d88e | M3改动前-120fps@60Hz | Apple M5 / macOS 26.5.1 | h264 | 1920x1080@120 | 180 秒 | 10785 | 5.55 / 9.67 | 16.77 / 18.44 | 0 |
+| 2026-12-07 | 2bb8d88e+M3试改 | M3试改后-60fps@60Hz | Apple M5 / macOS 26.5.1 | h264 | 1920x1080@60 | 180 秒 | 10792 | 5.31 / 8.01 | 16.71 / 17.99 | 2 |
+| 2026-12-07 | 2bb8d88e+M3试改 | M3试改后-120fps@60Hz | Apple M5 / macOS 26.5.1 | h264 | 1920x1080@120 | 180 秒 | 10791 | 5.27 / 7.43 | 16.73 / 17.95 | 147 |
+| 2026-12-07 | 3fdb9f82(M3试改) | M3试改后-120fps@60Hz-独立复测 | Apple M5 / macOS 26.5.1 | h264 | 1920x1080@120 | 180 秒 | 10772 | 5.75 / 9.00 | - | 127 |
 
 T2(M1、M2)的四行：提交号 2bb8d88e 为改动基线，"改动后"为同提交加未提交的 T2 改动，H.264 与 HEVC 各前后一次。按改善判定规则，H.264 的 p50 差 +0.05 ms、p95 差 -0.40 ms，均在噪声范围(0.07 / 0.75 ms)内；HEVC 的 p50 差 -0.12 ms、p95 差 -0.18 ms，没有同参数两次基线，沿用 H.264 噪声范围，判定为无明显变化。M1 无延迟回归，保留；M2 的 MaxFrameDelayCount 无效，已回退。
