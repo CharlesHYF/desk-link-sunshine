@@ -73,14 +73,16 @@ namespace {
     int start_calls = 0;  ///< Number of start() calls.
     int stop_calls = 0;  ///< Number of stop() calls.
     int waits = 0;  ///< Number of wait_frame() calls.
+    std::vector<std::chrono::nanoseconds> wait_intervals;  ///< Timeout passed to every wait_frame() call.
 
     bool start() override {
       ++start_calls;
       return start_result;
     }
 
-    void wait_frame(std::chrono::nanoseconds) override {
+    void wait_frame(std::chrono::nanoseconds timeout) override {
       ++waits;
+      wait_intervals.push_back(timeout);
     }
 
     [[nodiscard]] bool stopped() const override {
@@ -108,6 +110,7 @@ namespace {
     bool pull_ok = true;  ///< Whether pull_free_image_cb hands out an image.
     bool process_ok = true;  ///< Whether process_frame accepts the sample buffer.
     int push_limit = 1000;  ///< push_captured_image_cb interrupts once this many pushes happened.
+    std::chrono::nanoseconds poll_interval = 1ms;  ///< Poll interval handed to the loop.
     int processed = 0;  ///< Number of process_frame calls.
     std::vector<bool> pushed;  ///< frame_captured flag of every push, in order.
 
@@ -134,7 +137,7 @@ namespace {
           ++processed;
           return process_ok;
         },
-        1ms
+        poll_interval
       );
     }
   };
@@ -179,6 +182,21 @@ TEST(SCCaptureLoop, PollTimeoutReportsRepeatFrame) {
   EXPECT_EQ(pipeline.pushed, (std::vector<bool> {false, true}));
   EXPECT_EQ(pipeline.processed, 1);
   EXPECT_EQ(source.stop_calls, 1);
+}
+
+TEST(SCCaptureLoop, PollIntervalIsPassedToWaitFrame) {
+  using event_e = fake_frame_source_t::event_e;
+  fake_frame_source_t source;
+  source.events = {event_e::timeout, event_e::frame};
+  platf::sckit::backend_policy_t policy;
+  fake_pipeline_t pipeline;
+  pipeline.push_limit = 2;
+  pipeline.poll_interval = std::chrono::nanoseconds {8'333'333};
+
+  EXPECT_EQ(pipeline.run(source, policy), platf::capture_e::ok);
+  ASSERT_EQ(source.wait_intervals.size(), 2U);
+  EXPECT_EQ(source.wait_intervals[0], std::chrono::nanoseconds {8'333'333});
+  EXPECT_EQ(source.wait_intervals[1], std::chrono::nanoseconds {8'333'333});
 }
 
 TEST(SCCaptureLoop, PipelineInterruptOnPullReturnsOk) {
