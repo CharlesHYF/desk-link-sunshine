@@ -5,6 +5,7 @@
 #import "sc_capture.h"
 
 // local includes
+#include "desklink_privacy_overlay.h"
 #include "src/logging.h"
 
 using namespace std::literals;
@@ -117,6 +118,8 @@ API_AVAILABLE(macos(14.0))
 
 - (void)dealloc {
   [self stopCapture];
+  // DeskLink: hide the overlay after a grace period so a stream restart keeps it.
+  desklink_privacy_schedule_hide_overlay();
   self.shareableContent = nil;
 
   [super dealloc];
@@ -239,6 +242,9 @@ API_AVAILABLE(macos(14.0))
 - (dispatch_semaphore_t)captureVideo {
   dispatch_semaphore_t capture_signal = nil;
 
+  // DeskLink: privacy overlay must be visible before the content filter is built.
+  desklink_privacy_show_overlay_if_enabled(self.displayID);
+
   @synchronized(self) {
     [self clearLatestSampleBuffer];
     [self releaseCaptureSignals];
@@ -255,7 +261,7 @@ API_AVAILABLE(macos(14.0))
       return nil;
     }
 
-    SCContentFilter *filter = [[SCContentFilter alloc] initWithDisplay:display excludingWindows:@[]];
+    SCContentFilter *filter = [[SCContentFilter alloc] initWithDisplay:display excludingWindows:desklink_privacy_copy_excluded_windows()];
     self.contentFilter = filter;
     [filter release];
 

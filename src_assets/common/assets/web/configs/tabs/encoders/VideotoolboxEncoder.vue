@@ -28,5 +28,17 @@ const config = ref(props.config)
               v-model="config.vt_realtime"
               default="true"
     ></Checkbox>
+    <Checkbox class="mb-3"
+              id="desklink_privacy_mode"
+              desc=""
+              locale-prefix="config"
+              v-model="config.desklink_privacy_mode"
+              default="false"
+    ></Checkbox>
+    <div class="mb-3">
+      <label for="desklink_privacy_text" class="form-label">{{ $t('config.desklink_privacy_text') }}</label>
+      <input type="text" class="form-control" id="desklink_privacy_text" v-model="config.desklink_privacy_text" />
+      <div class="form-text">{{ $t('config.desklink_privacy_text_desc') }}</div>
+    </div>
   </div>
 </template>

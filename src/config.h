@@ -145,6 +145,8 @@ namespace config {
     } vk;  ///< Vulkan encoder options.
 
     std::string capture;  ///< Capture backend name selected by configuration.
+    bool desklink_privacy_mode;  ///< DeskLink macOS privacy overlay: black overlay on the physical display, excluded from capture.
+    std::string desklink_privacy_text;  ///< DeskLink privacy overlay text; empty uses the built-in default.
     bool fp16_sdr_gamma_encoded;  ///< Treat FP16 captures of SDR displays as already sRGB gamma-encoded (Windows).
     std::string encoder;  ///< Encoder backend name selected by configuration.
     std::string adapter_name;  ///< Display adapter name selected in configuration.
