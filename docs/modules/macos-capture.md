@@ -2,8 +2,8 @@
 > 模块职责：在 DeskLink 的 Sunshine 分支里逐项检查并优化 macOS 被控端从抓屏、编码到输入注入的延迟
 > 负责人：Claude Opus 5.5
 > 需求来源：DeskLink `docs/prd.md` 3.12 macOS 被控端延迟优化；防窥模式路线 B 见 3.10
-> 关联代码：`src/platform/macos/sc_capture.mm`、`src/platform/macos/vt_encoder.mm`、`src/platform/macos/display.mm`、`src/platform/macos/input.cpp`
-> 关联测试：`tests/unit/platform/macos/test_vt_encoder.mm`、`tests/unit/platform/macos/test_sc_capture_loop.mm`
+> 关联代码：`src/platform/macos/sc_capture.mm`、`src/platform/macos/vt_encoder.mm`、`src/platform/macos/display.mm`、`src/platform/macos/input.cpp`、`src/platform/macos/desklink_latency_stats.cpp`、`scripts/desklink_latency_bench.sh`、`tools/macos-latency-bench/`
+> 关联测试：`tests/unit/platform/macos/test_vt_encoder.mm`、`tests/unit/platform/macos/test_sc_capture_loop.mm`、`tests/unit/platform/macos/test_desklink_latency_stats.cpp`、`tests/unit/platform/macos/test_desklink_latency_bench.mm`
 > 状态：规划中，尚未开始编码；每个优化项开工前先补全本文件对应小节并评审
 
 ## 总体要求
@@ -51,5 +51,60 @@
 ### 功能描述
 测量控制端输入到被控端事件投递的耗时，检查高频鼠标移动时是否丢事件或合并过度。
 
+## 测量方法
+### 功能描述
+提供可重复的本机测量工具，每个优化项改动前后各测一次，比较抓屏到编码完成的耗时分布。工具不改动上游文件，抓屏与编码调用真实的 `platf::display(mem_type_e::videotoolbox)` 与 `vt_encode_device_t`，但线程模型与串流会话不同：工具在抓屏回调内同步执行 `convert` 与 `encode_frame`，详见下方"与串流路径的差异"。
+
+### 用法
+```bash
+make check
+DESKLINK_LATENCY_BENCH=1 scripts/desklink_latency_bench.sh <标签>
+```
+- `make check` 先完成构建，脚本要求 `cmake-build-ci/tests/test_sunshine` 已存在，否则报错退出。
+- 脚本编译并启动 `tools/macos-latency-bench/desklink_motion_window.mm`(全屏运动画面)，运行 `DeskLinkLatencyBench.CaptureToEncoded`，结束后关闭运动画面，输出一行 Markdown 表格行，把它追加到本文件末尾的测量表。
+- 也可用 `make latency-bench LABEL=<标签>`。
+- 运行期间物理屏被全屏窗口覆盖；终端需已授予屏幕录制权限。
+
+### 参数
+| 环境变量 | 默认值 | 说明 |
+| -------- | ------ | ---- |
+| `DESKLINK_LATENCY_BENCH` | 未设置 | 必须为 `1`，否则用例显示 SKIPPED，保证 CI 与 `make check` 不受影响 |
+| `DESKLINK_LATENCY_SECONDS` | 180 | 采样时长，取值 1 到 3600；正式测量不少于 180 秒 |
+| `DESKLINK_LATENCY_CODEC` | h264 | `h264` 或 `hevc` |
+| `DESKLINK_LATENCY_WIDTH` / `DESKLINK_LATENCY_HEIGHT` | 1920 / 1080 | 编码分辨率 |
+| `DESKLINK_LATENCY_FPS` | 60 | 目标帧率 |
+
+非法值直接 FAIL 并打印原因；屏幕录制权限缺失或无法创建硬件编码会话时 SKIPPED 并输出原因，不算通过的测量。
+
+### 指标定义
+- 抓屏到编码完成：`encode_frame` 返回非空数据时的 `steady_clock::now()` 减去该帧 `img_t::frame_timestamp`(由抓屏帧的呈现时间回推，含 ScreenCaptureKit 内部排队)，统计 p50、p95、最小、最大、均值。
+- 帧间隔：相邻两个真实抓屏帧的 `frame_timestamp` 之差，反映抓屏节奏是否均匀。
+- 重复帧数：抓屏回调中 `frame_captured=false` 的次数(超时未收到新帧)；重复帧不编码，不计入耗时样本。编码失败次数单独记录。
+- 百分位用 nearest-rank：升序排序后取下标 `ceil(p/100*n)-1`；负值样本拒收并计数。
+
+### 与串流路径的差异
+VideoToolbox 编码器带 `PARALLEL_ENCODING` 标志(`src/video.cpp:1599`)，串流会话走 `capture_async`(`src/video.cpp:3280-3281`)：抓屏线程只把图像放入 `images` 队列(`src/video.cpp:1933`)，由 `encode_run` 在独立线程里编码。本工具不是这条路径，而是在抓屏回调内同步编码，差异如下：
+- 没有抓屏线程到编码线程的队列交接，队列等待与线程唤醒耗时不在测量值里。
+- 编码期间阻塞 ScreenCaptureKit 的抓屏回调，帧间隔与丢帧(重复帧)的表现可能与串流不同。
+- 因此测量值只反映抓屏回调到编码完成的下限，不能当作串流端到端数值。
+- 只改线程、队列或帧交接方式的优化项(M3 帧节奏中涉及这部分的改动)，本工具无法测量，需另行提供异步路径的测量后再判定。
+- 抓屏实现、编码参数、码控与电源策略类改动的前后对比仍然有效，因为两次测量的差异路径相同。
+
+### 改善判定规则
+1. 同一台机器、同一分辨率与帧率、同一编码格式、同一显示器，改动前后各测一次，每次不少于 180 秒。
+2. 噪声范围取下方测量表中同参数两次基线的 p50 之差与 p95 之差，各自取绝对值。
+3. 抓屏到编码完成的 p50 与 p95 之中，任一项的下降量大于对应噪声范围，且另一项没有增加超过对应噪声范围，判定为改善。
+4. 任一项增加量大于对应噪声范围，判定为变差，需回退或说明原因。
+5. 其余情况判定为无明显变化，不计为改善。
+6. 判定规则由本任务提出，待负责人评审后补进 decisions。
+
 ## 与防窥模式的关系
 防窥模式路线 B(遮罩窗口)需要在 ScreenCaptureKit 的内容过滤里排除遮罩窗口，改动落在 `sc_capture.mm` 的过滤器组装处。路线 B 已选定并实现最小版本，见 `docs/modules/macos-privacy.md`。
+
+## 测量表
+每次测量由 `scripts/desklink_latency_bench.sh` 输出一行，后续任务只在表格末尾追加行。耗时单位毫秒，列为 p50 / p95。两行基线为同参数连续跑两次，p50 之差 0.07 ms，p95 之差 0.75 ms，即当前噪声范围；基线提交号为测量工具合入前的 89be477e，测量期间屏幕由运动画面程序持续出帧。
+
+| 日期 | 提交号 | 标签 | 机型与系统 | 编码格式 | 分辨率与帧率 | 时长 | 帧数 | 抓屏到编码 p50 / p95 | 帧间隔 p50 / p95 | 重复帧数 |
+| ---- | ------ | ---- | ---------- | -------- | ------------ | ---- | ---- | -------------------- | ---------------- | -------- |
+| 2026-12-07 | 89be477e | 基线-第1次 | Apple M5 / macOS 26.5.1 | h264 | 1920x1080@60 | 180 秒 | 10709 | 5.30 / 7.83 | 16.72 / 18.18 | 41 |
+| 2026-12-07 | 89be477e | 基线-第2次 | Apple M5 / macOS 26.5.1 | h264 | 1920x1080@60 | 180 秒 | 10725 | 5.23 / 8.58 | 16.75 / 18.77 | 15 |
