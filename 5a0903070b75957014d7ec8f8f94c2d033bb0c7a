@@ -1,0 +1,92 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T5",
+ "verified_sha": "5a0903070b75957014d7ec8f8f94c2d033bb0c7a",
+ "base_sha": "2bb8d88eda44159690908558674c9c9559783dbc",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:45d28090-b737-42c7-a6fc-686359f3fe68",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:macos-latency:T5:5a0903070b75",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "6ef43fb6f8e2c6c602d14bc26b06799e72d1053a6b491bea16282a581826a421",
+  "output_tail": "x265 [info]: b-pyramid / weightp / weightb       : 0 / 0 / 0\nx265 [info]: References / ref-limit  cu / depth  : 1 / off / off\nx265 [info]: Rate Control / qCompress            : CRF-28.0 / 0.60\nx265 [info]: tools: rd=2 psy-rd=2.00 early-skip rskip mode=1 tmvp fast-intra\nx265 [info]: tools: strong-intra-smoothing deblock\nx265 [info]: frame I:      1, Avg QP:25.09  kb/s: 19.92   \n\nencoded 1 frames in 0.01s (193.99 fps), 19.92 kb/s, Avg QP:25.09"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 2bb8d88eda44159690908558674c9c9559783dbc..5a0903070b75957014d7ec8f8f94c2d033bb0c7a",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "86874d08acd015584f296f567a3baa5a03df3fd12e7a2f38e9721f00b541b666",
+   "output_tail": "+| `DESKLINK_INPUT_SECONDS` | 30 | 发送时长，1 到 600 的整数，非法值直接 FAIL |\n+| `DESKLINK_INPUT_OUTPUT` | 未设置 | 结果文件路径，追加写入 |\n+\n+## 输出字段\n+- `DESKLINK_LATENCY label=input_move_mouse_call ...`：单次 `platf::move_mouse` 调用耗时，字段含义同抓屏基准。\n+- `DESKLINK_INPUT`：`sent_events` 与 `received_events` 为发送与监听到的事件数；`sent_signed_dx` 与 `received_signed_dx` 为带符号水平位移总和；`sent_abs_dx` 与 `received_abs_dx` 为位移绝对值总和。\n+\n+发送的位移序列为 3、-1、2、-3、1、-2 循环，带符号总和每 6 次归零，光标基本停在原位；绝对值总和用于避免带符号相互抵消后漏判。运行期间物理鼠标不要移动，否则会被计入接收事件。"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "587de2f89cfb6d39a666011fc8835035512ba1705a1b65f4b979f7f786b6dc6e",
+   "output_tail": "x265 [info]: b-pyramid / weightp / weightb       : 0 / 0 / 0\nx265 [info]: References / ref-limit  cu / depth  : 1 / off / off\nx265 [info]: Rate Control / qCompress            : CRF-28.0 / 0.60\nx265 [info]: tools: rd=2 psy-rd=2.00 early-skip rskip mode=1 tmvp fast-intra\nx265 [info]: tools: strong-intra-smoothing deblock\nx265 [info]: frame I:      1, Avg QP:25.09  kb/s: 19.92   \n\nencoded 1 frames in 0.01s (149.03 fps), 19.92 kb/s, Avg QP:25.09"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "0b58f758732cdb0aa4975ff1e30cbdb3de5ecadda77528ffd5776e3a4ac2895c",
+   "output_tail": "    self.assertIn(\"sent_events=2000\", result.stdout)\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 'sent_events=2000' not found in 'Note: Google Test filter = DeskLinkInputBench.*\\n[==========] Running 1 test from 1 test suite.\\n[----------] Global test environment set-up.\\n[----------] 1 test from DeskLinkInputBench\\n[ RUN      ] DeskLinkInputBench.MouseMove\\n[       OK ] DeskLinkInputBench.MouseMove (2577 ms)\\n[----------] 1 test from DeskLinkInputBench (2577 ms total)\\n\\n[----------] Global test environment tear-down\\n[==========] 1 test from 1 test suite ran. (2578 ms total)\\n[  PASSED  ] 1 test.\\n'\n\n----------------------------------------------------------------------\nRan 5 tests in 2.878s\n\nFAILED (failures=2)"
+  },
+  {
+   "cmd": "DESKLINK_INPUT_BENCH=1 DESKLINK_INPUT_SECONDS=5 DESKLINK_INPUT_OUTPUT=/tmp/t5verify_input.txt cmake-build-ci/tests/test_sunshine --gtest_filter='DeskLinkInputBench.*'",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5f34d0f375ca2c3d643c7547314c54b1ab683d1d1decf0f78e84c3f97d979245",
+   "output_tail": "x265 [info]: b-pyramid / weightp / weightb       : 0 / 0 / 0\nx265 [info]: References / ref-limit  cu / depth  : 1 / off / off\nx265 [info]: Rate Control / qCompress            : CRF-28.0 / 0.60\nx265 [info]: tools: rd=2 psy-rd=2.00 early-skip rskip mode=1 tmvp fast-intra\nx265 [info]: tools: strong-intra-smoothing deblock\nx265 [info]: frame I:      1, Avg QP:25.09  kb/s: 19.92   \n\nencoded 1 frames in 0.01s (198.49 fps), 19.92 kb/s, Avg QP:25.09"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "tests/unit/platform/macos/test_desklink_input_bench.mm",
+   "line": 259,
+   "description": "The test's only check of the result is EXPECT_GT(sent_count, 0u). That is always true once the send loop runs. Nothing asserts received_events or either displacement total. If every event were dropped (received_events=0), or the abs displacement total fell short because of merging, the test would still report PASSED. So it cannot catch the defect MC-601 is named for: the expected result is 'events received equal events sent', but whether it passes now depends on someone reading the output file by hand. MC-601 is still marked Pass. A strict equality check would break if the physical mouse moves during the run, so the fix should be EXPECT_GE(received_count, sent_count) and EXPECT_GE(received_abs_dx, sent_abs_dx); extra events still pass, and any shortfall fails.",
+   "evidence": "verify_probe/test_probe_verify.py::test_bench_asserts_received_matches_sent FAIL, output assertions: ['summary.has_value()', 'sent_count, 0u']. Running DESKLINK_INPUT_BENCH=1 DESKLINK_INPUT_SECONDS=2 with no output file, gtest shows only '[       OK ] DeskLinkInputBench.MouseMove (2639 ms)' and none of the counts."
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/macos-capture.md",
+   "line": 62,
+   "description": "The conclusion 'not merged' (没有被合并) claims more than the setup can show. On macOS, libvirtualhid injects each move with CGEventPost(kCGHIDEventTap) and then CGWarpMouseCursorPosition, and it writes kCGMouseEventDeltaX itself from raw_location.x - previous_location.x before clamping. The bench's listen-only tap sits at the same kCGHIDEventTap point where the event is posted, so it only sees each posted event go straight through. WindowServer and AppKit merge mouseMoved events further downstream, where this tap cannot see them. The tap also reads the DeltaX value the injector wrote, not the actual cursor movement, so displacement lost to edge clamping would also go unnoticed. The conclusion should be limited to 'injected events are not lost at the HID tap', and the 依据 section should name this CGEventPost/CGWarp path, with file:line in libvirtualhid.",
+   "evidence": "verify_probe/test_probe_verify.py::test_injector_delta_field_is_set_by_injector PASS. cmake-build-ci/_deps/libvirtualhid-src/src/platform/macos/macos_backend.cpp:881 CGEventSetDoubleValueField(event, kCGMouseEventDeltaX, raw_location.x - previous_location.x); :889 CGEventPost(kCGHIDEventTap, event); :891 CGWarpMouseCursorPosition(location). Bench tap: test_desklink_input_bench.mm:138 CGEventTapCreate(kCGHIDEventTap, ...)."
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/macos-capture.md",
+   "line": 22,
+   "description": "The M6 row in the module overview table still reads 'see input.cpp for the injection implementation; it uses CGEventCreate and event posting'. That contradicts the new 依据 section (line 65: input.cpp is not part of injection; injection goes through virtualhid_input.cpp to libvirtualhid). The overview row was not updated along with the rest of the M6 section.",
+   "evidence": "grep -n output: '22:| M6 | 输入注入 | ... | 注入实现见 `input.cpp`，基于 `CGEventCreate` 与事件投递 |' vs '65:... `src/platform/macos/input.cpp` 只提供鼠标位置与能力查询，不参与注入'"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/macos-capture.md",
+   "line": 71,
+   "description": "The maximum call time was 29.83 ms against a p95 of 1.13 ms. The doc records no root cause and stops at 'internal to libvirtualhid, out of scope'. The task asks that timing anomalies be recorded with root cause and file:line, and that a fix belonging to libvirtualhid go under 待确认 (pending confirmation). The M6 section has no 待确认 entry. A likely candidate is the synchronous calls inside a single move: CGEventCreate (current_location) + CGEventPost + CGWarpMouseCursorPosition at macos_backend.cpp:842-891. This rerun reproduced it: max 36.63 ms, p95 2.14 ms.",
+   "evidence": "DESKLINK_LATENCY label=input_move_mouse_call samples=5000 min_ms=0.16 max_ms=36.63 mean_ms=0.59 p50_ms=0.33 p95_ms=2.14"
+  }
+ ],
+ "created_at": "2026-12-07T10:58:01Z"
+}
