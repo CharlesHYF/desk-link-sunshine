@@ -1,0 +1,87 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T5",
+ "verified_sha": "f2e622a77de9b8bcc3889cd378f3b725a99a1645",
+ "base_sha": "a9105146068b62915ee38de44221cccd32e4da33",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:2af7a903-0366-423f-85e4-3b29f5b82592",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:macos-latency:T5:f2e622a77de9",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "242a55d53266edb53e8592caacf50ecb8f875db7a01d9e9b34123e2e0c8a8d71",
+  "output_tail": "x265 [info]: b-pyramid / weightp / weightb       : 0 / 0 / 0\nx265 [info]: References / ref-limit  cu / depth  : 1 / off / off\nx265 [info]: Rate Control / qCompress            : CRF-28.0 / 0.60\nx265 [info]: tools: rd=2 psy-rd=2.00 early-skip rskip mode=1 tmvp fast-intra\nx265 [info]: tools: strong-intra-smoothing deblock\nx265 [info]: frame I:      1, Avg QP:25.09  kb/s: 19.92   \n\nencoded 1 frames in 0.00s (437.45 fps), 19.92 kb/s, Avg QP:25.09"
+ },
+ "commands": [
+  {
+   "cmd": "git diff a9105146068b62915ee38de44221cccd32e4da33..f2e622a77de9b8bcc3889cd378f3b725a99a1645",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c0f94accc3fa9a7b09aec283b505bc16f4bcb56167960a63d91785a1b43e8a39",
+   "output_tail": "+## 输出字段\n+- `DESKLINK_LATENCY label=input_move_mouse_call ...`：单次 `platf::move_mouse` 调用耗时，字段含义同抓屏基准。\n+- `DESKLINK_INPUT`：`sent_events` 与 `received_events` 为发送与监听到的事件数；`sent_signed_dx` 与 `received_signed_dx` 为带符号水平位移总和；`sent_abs_dx` 与 `received_abs_dx` 为位移绝对值总和。\n+\n+发送的位移序列为 3、-1、2、-3、1、-2 循环，带符号总和每 6 次归零，光标基本停在原位；绝对值总和用于避免带符号相互抵消后漏判。运行期间物理鼠标不要移动，否则会被计入接收事件。\n+\n+## 判定\n+用例断言 `received_events >= sent_events` 且 `received_abs_dx >= sent_abs_dx`，任一不满足即 FAIL；接收值大于发送值只在物理鼠标被移动时出现，不判失败。带符号总和只输出不断言。"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "179df492c125b9abd7e9b539f0271780ab3d1555294e419be149080a02fddbf8",
+   "output_tail": "x265 [info]: b-pyramid / weightp / weightb       : 0 / 0 / 0\nx265 [info]: References / ref-limit  cu / depth  : 1 / off / off\nx265 [info]: Rate Control / qCompress            : CRF-28.0 / 0.60\nx265 [info]: tools: rd=2 psy-rd=2.00 early-skip rskip mode=1 tmvp fast-intra\nx265 [info]: tools: strong-intra-smoothing deblock\nx265 [info]: frame I:      1, Avg QP:25.09  kb/s: 19.92   \n\nencoded 1 frames in 0.01s (181.95 fps), 19.92 kb/s, Avg QP:25.09"
+  },
+  {
+   "cmd": "python3 -I verify_probe/test_probe_verify.py -v",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b80be87117948598ec29b4ea2efc577ad05201318120896019dd685b6d152dde",
+   "output_tail": "test_invalid_seconds_fails (__main__.InputBenchProbe.test_invalid_seconds_fails) ... ok\ntest_short_live_run (__main__.InputBenchProbe.test_short_live_run) ... ok\ntest_skipped_without_env (__main__.InputBenchProbe.test_skipped_without_env) ... ok\n\n----------------------------------------------------------------------\nRan 4 tests in 3.960s\n\nOK"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "dd9299f9acd2bc829c033f558c62beb45b54b2d908e5ca3a68bc47544cad69cf",
+   "output_tail": "x265 [info]: b-pyramid / weightp / weightb       : 0 / 0 / 0\nx265 [info]: References / ref-limit  cu / depth  : 1 / off / off\nx265 [info]: Rate Control / qCompress            : CRF-28.0 / 0.60\nx265 [info]: tools: rd=2 psy-rd=2.00 early-skip rskip mode=1 tmvp fast-intra\nx265 [info]: tools: strong-intra-smoothing deblock\nx265 [info]: frame I:      1, Avg QP:25.09  kb/s: 19.92   \n\nencoded 1 frames in 0.00s (420.88 fps), 19.92 kb/s, Avg QP:25.09"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "tests/unit/platform/macos/test_desklink_input_bench.mm",
+   "line": 8,
+   "description": "include 分组顺序为 platform -> test -> standard -> local，AGENTS.md 10.4 要求 test、standard、lib、local 依次分组；同目录 test_desklink_latency_bench.mm、test_sc_capture_loop.mm 都把 tests_common.h 放第一组",
+   "evidence": "文件第 8-13 行 '// platform includes' 在 '// test includes' 之前；test_desklink_latency_bench.mm:8-9 以 test includes 开头"
+  },
+  {
+   "severity": "minor",
+   "file": "tests/unit/platform/macos/test_desklink_input_bench.mm",
+   "line": 261,
+   "description": "丢事件断言为 received >= sent，事件监听统计所有来源的 mouseMoved(未按事件来源过滤)，运行中物理鼠标或其他来源的移动会掩盖丢失；文档已说明但断言本身不能区分",
+   "evidence": "on_mouse_event 只按 type==kCGEventMouseMoved 计数(第 113-127 行)；EXPECT_GE(received_count, sent_count)"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/macos-capture.md",
+   "line": 84,
+   "description": "结论写'没有被合并'，但 kCGHIDEventTap 位于 HID 入口，WindowServer/应用层的 mouseMoved 合并发生在其后，该方法无法证明应用侧未合并；限制小节已提及，结论措辞偏宽",
+   "evidence": "文档第 79 行检查方法使用 kCGHIDEventTap；第 95 行限制说明'不证明每个应用都收到'"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/macos-capture.md",
+   "line": 157,
+   "description": "测量表 M6 行提交号写 2bb8d88e，而基准用例在 5a090307 才加入，提交号无法定位被测代码；且把调用耗时与事件数挤进'优化项'列",
+   "evidence": "git log: 5a090307 新增 M6 基准；表格行 '| 2026-12-07 | 2bb8d88e | M6-鼠标1000Hz-30秒(调用耗时 p50 0.35 / p95 2.63 ms，发送 30000 / 接收 30000) |'"
+  }
+ ],
+ "created_at": "2026-12-07T11:31:09Z"
+}
