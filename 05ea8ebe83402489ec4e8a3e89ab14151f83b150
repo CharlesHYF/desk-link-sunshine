@@ -1,0 +1,113 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "05ea8ebe83402489ec4e8a3e89ab14151f83b150",
+ "base_sha": "5ab27754bf2f2af509268f78a00ae303a8fe9340",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:95e6f013-7ede-44c8-91c4-6ffc4bb56486",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:macos-privacy-spike:T1:05ea8ebe8340",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "cedd8a9a5ad0cd1b4917e4156fae617a7734257aa9367ac5acee6b1e066033f0",
+  "output_tail": "x265 [info]: b-pyramid / weightp / weightb       : 0 / 0 / 0\nx265 [info]: References / ref-limit  cu / depth  : 1 / off / off\nx265 [info]: Rate Control / qCompress            : CRF-28.0 / 0.60\nx265 [info]: tools: rd=2 psy-rd=2.00 early-skip rskip mode=1 tmvp fast-intra\nx265 [info]: tools: strong-intra-smoothing deblock\nx265 [info]: frame I:      1, Avg QP:25.09  kb/s: 19.92   \n\nencoded 1 frames in 0.00s (207.90 fps), 19.92 kb/s, Avg QP:25.09"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 5ab27754bf2f2af509268f78a00ae303a8fe9340..05ea8ebe83402489ec4e8a3e89ab14151f83b150; git log -1 --format='%an %ae%n%B' HEAD",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "fa459a546264b526794968b78dd2c17898419ff931a6e662a091c9f5070a8c57",
+   "output_tail": "  无法排除窗口，记录错误并隐藏已显示的遮罩，照常串流。\n- 主线程超时后取消显示任务，主线程之后恢复也不会创建遮罩。\n- 抓屏会话销毁后排队 5 秒宽限再隐藏，重建期间遮罩保持，开关关闭时销毁\n  不再访问主线程，不阻塞抓屏线程。\n\n启用判定与窗口筛选放在 desklink_privacy.*。sc_capture.mm、display.mm、config.* 与\nVideotoolboxEncoder.vue 为上游文件，保持上游风格以便合并上游版本。\n"
+  },
+  {
+   "cmd": "git diff 5ab27754bf2f2af509268f78a00ae303a8fe9340..05ea8ebe83402489ec4e8a3e89ab14151f83b150 -- .checkignore cmake docs src/config.cpp src/config.h src/platform/macos/display.mm src/platform/macos/sc_capture.mm src_assets tests/unit/test_config.cpp test_cases tools",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b236c6adeda5b8d96d6d08935f39739732d0948505924b847a5c6a40af888923",
+   "output_tail": "+  if(disp){ SCContentFilter*f=[[SCContentFilter alloc] initWithDisplay:disp excludingWindows:@[]]; SCStreamConfiguration*c=[SCStreamConfiguration new]; c.width=1920;c.height=1080;c.pixelFormat=kCVPixelFormatType_32BGRA;c.minimumFrameInterval=CMTimeMake(1,60);c.queueDepth=8;\n+    SCStream*st=[[SCStream alloc] initWithFilter:f configuration:c delegate:nil]; Out*o=[Out new]; [st addStreamOutput:o type:SCStreamOutputTypeScreen sampleHandlerQueue:dispatch_queue_create(\"q\",0) error:nil];\n+    dispatch_semaphore_t s2=dispatch_semaphore_create(0); [st startCaptureWithCompletionHandler:^(NSError*e){if(e)NSLog(@\"start err %@\",e);dispatch_semaphore_signal(s2);}]; while(dispatch_semaphore_wait(s2,DISPATCH_TIME_NOW))spin(0.02);\n+    spin(6); auto ss=o.stamps; std::vector<double> dt; for(size_t i=1;i<ss.size();i++)dt.push_back((ss[i]-ss[i-1])*1000); std::sort(dt.begin(),dt.end());\n+    printf(\"virtual capture frames=%zu fps=%.1f dt_p50=%.1fms dt_p95=%.1fms\\n\",ss.size(),ss.size()>1?(ss.size()-1)/(ss.back()-ss.front()):0,dt.empty()?0:dt[dt.size()/2],dt.empty()?0:dt[dt.size()*95/100]);\n+    dispatch_semaphore_t s3=dispatch_semaphore_create(0); [st stopCaptureWithCompletionHandler:^(NSError*e){dispatch_semaphore_signal(s3);}]; while(dispatch_semaphore_wait(s3,DISPATCH_TIME_NOW))spin(0.02);}\n+  vd=nil; spin(2); uint32_t end=0; CGGetActiveDisplayList(0,NULL,&end); printf(\"active displays after release=%u\\n\",end);\n+ } return 0;}"
+  },
+  {
+   "cmd": "make ci-local > /tmp/verify-T1-2-ci-local.log 2>&1; echo \"EXIT=$?\" >> /tmp/verify-T1-2-ci-local.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "python3 -m pytest -s -q verify_probe/test_probe_verify.py 2>&1 | tail -40",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "edb5bf264be014682d102a017e55065fdf464babb41166d65fb78a3d015c2902",
+   "output_tail": "/usr/local/bin/python3: No module named pytest"
+  },
+  {
+   "cmd": "uv run --no-project --with pytest python -m pytest -s -q verify_probe/test_probe_verify.py 2>&1 | tail -40",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "src/platform/macos/desklink_privacy_overlay.mm",
+   "line": 59,
+   "description": "If desklink_privacy_text is not valid UTF-8, [NSString stringWithUTF8String:] returns nil. Passing nil to [NSTextField labelWithString:] then throws NSInternalInconsistencyException. That happens inside the dispatch_async block on the main thread, so the uncaught exception would crash the whole Sunshine process. Text saved from the Web UI is always UTF-8, so this is only reachable when someone edits the config file by hand with a non-UTF-8 encoding. Fix: fall back to DEFAULT_OVERLAY_TEXT when the conversion returns nil, and add a regression test.",
+   "evidence": "Probe verify_probe/test_probe_verify.py::test_invalid_utf8_text_does_not_throw FAILED: 'converted_is_nil=1 / exception=NSInternalInconsistencyException'"
+  },
+  {
+   "severity": "minor",
+   "file": "src/platform/macos/desklink_privacy.cpp",
+   "line": 142,
+   "description": "schedule_hide() does not count sessions. When the old SCCapture's dealloc (schedule_hide) runs after the new session's show(), the hide queued by the old session's dealloc removes the overlay after 5 s while the new session is still capturing. The physical screen is then exposed, and the error path does not log anything. The current reset_display() calls disp.reset() before creating the new display, so this order normally does not occur. However, SCCapture registers itself as the SCStream output, and stopCapture stops the stream asynchronously. If SCStream holds the output until the stop finishes, dealloc could run later. Unit tests only cover the 'show after schedule_hide' order. Suggest a per-session token or reference count instead of a single generation number.",
+   "evidence": "Probe test_stale_dealloc_after_new_show_keeps_overlay FAILED: 'stale_dealloc_after_new_show visible=0 destroy=1' (sequence show(1), show(1), schedule_hide(), run delayed tasks)"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/macos-privacy.md",
+   "line": 127,
+   "description": "Several items the task description asks for are recorded as unverified: the physical-screen-off / mirroring-off part of option A was not done. Latency and frame rate were measured only on a static screen, so P95 cannot be attributed to either option and there is no comparison with moving content. macOS 13/14/15 compatibility was not tested on real machines. The document labels these gaps honestly as 未验证, but the measurement basis for the A/B comparison is incomplete. The claim that option A changes the user's desktop layout was not tested either.",
+   "evidence": "docs/modules/macos-privacy.md:118,126-129 ('14、15 未验证', '未做带运动内容的对照', '物理屏熄灭或镜像关闭 | 未验证')"
+  },
+  {
+   "severity": "minor",
+   "file": "src/platform/macos/desklink_privacy_overlay.mm",
+   "line": 145,
+   "description": "The only automated test of the AVFoundation fallback is is_privacy_bypassed(a, b) == a && !b. The production call site always passes false. The actual behavior (log an error and call hide_now on fallback), the hide-and-degrade path in desklink_privacy_copy_excluded_windows, and the call sites in sc_capture.mm/display.mm have no tests. The tested branch is close to a tautology and would not catch a deleted call site or a broken hide.",
+   "evidence": "tests/unit/platform/macos/test_desklink_privacy.cpp:143-148 only asserts the truth table of a boolean expression; grep shows desklink_privacy_report_unprotected_capture is called only at display.mm:573"
+  },
+  {
+   "severity": "minor",
+   "file": "src/platform/macos/desklink_privacy.cpp",
+   "line": 195,
+   "description": "resolve_overlay_text treats only ASCII spaces, tabs and line breaks as blank. A text made only of full-width spaces (U+3000), which Chinese users are likely to type, or non-breaking spaces (NBSP), counts as non-empty. The overlay then shows no visible text, which contradicts the documented rule that blank text uses the built-in text.",
+   "evidence": "Probe test_fullwidth_space_text_uses_default FAILED: 'fullwidth_space_uses_default=0'"
+  },
+  {
+   "severity": "minor",
+   "file": "src/platform/macos/desklink_privacy_overlay.h",
+   "line": 42,
+   "description": "desklink_privacy_copy_excluded_windows returns an autoreleased (+0) array. Under MRC, the Cocoa naming rule reserves 'copy' for functions that return an owned (+1) object, so a caller could release it twice. The rest of the module uses 'get' (get_shareable_content), which breaks the project rule that each action uses a single verb.",
+   "evidence": "desklink_privacy_overlay.mm:198-228 returns excludedWindows / @[] without retain; sc_capture.mm:264 passes the result straight to initWithDisplay:excludingWindows: without release"
+  },
+  {
+   "severity": "minor",
+   "file": "tests/unit/platform/macos/test_desklink_privacy.cpp",
+   "line": 247,
+   "description": "ShowWaitsForMainThreadThatRespondsLate reads and writes the fake main thread's immediate_tasks deque from two threads without a lock: the test thread pushes in post_to_main and the runner thread pops. This is a data race. It passes today only because of the 100 ms sleep, so it could become flaky under TSan or heavy load. The test also uses camelCase local names (mainThread), which does not match the snake_case used elsewhere in the file.",
+   "evidence": "test_desklink_privacy.cpp:49-56 (push_back without lock) vs 77-83 (pop_front from std::thread at line 247)"
+  }
+ ],
+ "created_at": "2026-12-07T00:21:03Z"
+}
