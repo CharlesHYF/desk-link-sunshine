@@ -1,12 +1,24 @@
 # macOS 抓屏与编码延迟优化测试用例
 > 对应模块文档：`docs/modules/macos-capture.md`
 > 自动化测试位置：`tests/unit/platform/macos/`，由 `make check` 构建并运行 `test_sunshine`
-> 状态：规划中；实际结果在对应优化项实现并实跑后填写
+> 状态：测量工具用例已实跑；各优化项用例待对应优化项实现后填写
 
 ## 基线回归
 | 测试编号 | 优先级 | 测试用例 | 前置条件 | 输入内容 | 预计结果 | 实际结果 | 是否通过 | 备注 |
 | -------- | ------ | -------- | -------- | -------- | -------- | -------- | -------- | ---- |
 | MC-000 | P0 | 上游 macOS 单元测试全部通过 | 按 `scripts/test.sh` 完成构建，Homebrew `ffmpeg` 未 link | `./test_sunshine` | 全部用例通过，没有失败 | 2026-12-05 本机(macOS 26.5.1、Apple clang 21)：890 个用例 882 通过、8 跳过、0 失败 | Pass | Homebrew `ffmpeg` 已 link 时 HEVC 的 `test_cbs` 用例因头文件版本不一致失败，见 AGENTS.md 10.3 |
+
+## 测量工具
+| 测试编号 | 优先级 | 测试用例 | 前置条件 | 输入内容 | 预计结果 | 实际结果 | 是否通过 | 备注 |
+| -------- | ------ | -------- | -------- | -------- | -------- | -------- | -------- | ---- |
+| MC-010 | P0 | 统计库覆盖空样本、单样本、1 到 100 毫秒、负值样本与单行格式 | 按 `scripts/test.sh` 完成构建 | `./test_sunshine --gtest_filter='DeskLinkLatencyStats.*'` | 空样本返回 nullopt；单样本 p50 等于 p95；1 到 100 毫秒 p50=50、p95=95；负值被拒收并计数；单行文本字段齐全且保留两位小数 | 2026-12-07 本机：`make check` 全量运行 916 个用例通过，含 DeskLinkLatencyStats 7 个用例 | Pass | 测试文件 `tests/unit/platform/macos/test_desklink_latency_stats.cpp` |
+| MC-011 | P0 | 未设置 DESKLINK_LATENCY_BENCH 时基准用例跳过 | 无 | `make check` | `DeskLinkLatencyBench.CaptureToEncoded` 显示 SKIPPED，其余用例全绿 | 2026-12-07 本机：该用例 SKIPPED，916 通过、0 失败 | Pass | CI 与 `make check` 不受影响 |
+| MC-012 | P0 | 10 秒冒烟测量输出表格行 | 终端已授予屏幕录制权限，已完成 `make check` | `DESKLINK_LATENCY_BENCH=1 DESKLINK_LATENCY_SECONDS=10 scripts/desklink_latency_bench.sh smoke` | 输出一行 Markdown 表格行，含抓屏到编码与帧间隔的 p50 与 p95，运动画面程序已关闭 | 2026-12-07 本机(Apple M5、macOS 26.5.1)：595 帧，抓屏到编码 5.50 / 9.07 ms，帧间隔 16.71 / 18.33 ms，重复帧 2，退出码 0，辅助程序已退出 | Pass | 原始输出见交付说明 |
+| MC-013 | P0 | 同参数连续两次 180 秒基线 | 同 MC-012 | `DESKLINK_LATENCY_BENCH=1 scripts/desklink_latency_bench.sh 基线-第1次` 与第 2 次 | 两次各输出一行，用于确定噪声范围 | 2026-12-07 本机：抓屏到编码 p50 5.30 与 5.23 ms，p95 7.83 与 8.58 ms；帧间隔 p50 16.72 与 16.75 ms，p95 18.18 与 18.77 ms | Pass | 数据已写入 `docs/modules/macos-capture.md` 测量表 |
+| MC-014 | P1 | 非法环境变量直接失败 | 同 MC-012 | `DESKLINK_LATENCY_CODEC=vp9` 与 `DESKLINK_LATENCY_SECONDS=abc` 各运行一次 | 用例 FAILED 并打印不合法原因，不开始抓屏 | 2026-12-07 本机：两次均 FAILED，原因分别为 "DESKLINK_LATENCY_CODEC=vp9 不合法，应为 h264 或 hevc" 与 "DESKLINK_LATENCY_SECONDS=abc 不合法，应为 1 到 3600 的整数"，耗时 0 ms | Pass | - |
+| MC-015 | P1 | 缺少构建产物或标签时脚本报错退出 | 无 | `SUNSHINE_BUILD_DIR=nonexistent scripts/desklink_latency_bench.sh x` 与不带参数运行 | 前者提示先跑 make check 并退出码 1；后者打印用法并退出码 2 | 2026-12-07 本机：前者输出 "找不到 nonexistent/tests/test_sunshine，请先运行 make check 完成构建。" 退出码 1；后者输出用法，退出码 2 | Pass | - |
+| MC-016 | P1 | 屏幕录制权限缺失时跳过并输出原因 | 终端未授予屏幕录制权限 | `DESKLINK_LATENCY_BENCH=1 ./test_sunshine --gtest_filter='DeskLinkLatencyBench.*'` | 用例 SKIPPED，结果文件含 DESKLINK_LATENCY_SKIP 原因行，脚本不输出表格行 | 未验证：本机终端已授予权限，没有撤销权限的环境 | - | 逻辑见 `test_desklink_latency_bench.mm` 的 `report_skip_reason` |
+| MC-017 | P1 | 百分位边界与汇总不消耗样本 | 按 `scripts/test.sh` 完成构建 | `./test_sunshine --gtest_filter='DeskLinkLatencyStats.*'` | 2 个样本 p50 取小值、p95 取大值；20 个样本 p95 取第 19 个；21 个样本 p95 取第 20 个、p50 取第 11 个；重复值百分位相等；多次汇总不清空样本 | 2026-12-07 本机：`make check` 全量运行 921 个用例通过、0 失败，DeskLinkLatencyStats 共 12 个用例全部 OK | Pass | 新增 5 个用例 |
 
 ## M1 硬件编码
 | 测试编号 | 优先级 | 测试用例 | 前置条件 | 输入内容 | 预计结果 | 实际结果 | 是否通过 | 备注 |
