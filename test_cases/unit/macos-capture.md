@@ -23,13 +23,13 @@
 ## M1 硬件编码
 | 测试编号 | 优先级 | 测试用例 | 前置条件 | 输入内容 | 预计结果 | 实际结果 | 是否通过 | 备注 |
 | -------- | ------ | -------- | -------- | -------- | -------- | -------- | -------- | ---- |
-| MC-101 | P0 | 硬件编码可用时选中硬件编码器 | Apple Silicon 被控端 | 以 H.264 与 HEVC 各建立一次会话 | 日志显示硬件编码器，没有软件编码回落 | 待实测 | - | - |
-| MC-102 | P1 | 硬件编码不可用时报告错误 | 请求机型不支持的编码格式 | 以该格式建立会话 | 会话失败并返回明确错误，不回落软件编码 | 待实测 | - | - |
+| MC-101 | P0 | 硬件编码可用时选中硬件编码器 | Apple Silicon 被控端 | 以 H.264 与 HEVC 各建立一次会话 | 日志显示硬件编码器，没有软件编码回落 | 2026-12-07 本机(Apple M5、macOS 26.5.1)：`DeskLinkVtSession.RealH264SessionIsHardwareLowLatency` 与 `RealHevcSessionIsHardwareLowLatency` 通过；低延迟码控会话读不到 UsingHardwareAcceleratedVideoEncoder(-12900)，按创建时硬件要求判定为可用，标准码控探针读到 true | Pass | 低延迟路径无法读回 true，见模块文档 M1 实测结论，待负责人确认 |
+| MC-102 | P1 | 硬件编码不可用时报告错误 | 请求机型不支持的编码格式 | 以该格式建立会话 | 会话失败并返回明确错误，不回落软件编码 | 2026-12-07 本机：判定函数用假数据覆盖 false、读取失败、值缺失与其他错误码均返回不可用(`DeskLinkVtSession.VerifyHardware*`)通过；本机所有机型格式都支持硬件编码，没有真机复现创建失败 | Pass | 真机失败路径未验证：缺少不支持硬件编码的机型 |
 
 ## M2 实时与低延迟码控
 | 测试编号 | 优先级 | 测试用例 | 前置条件 | 输入内容 | 预计结果 | 实际结果 | 是否通过 | 备注 |
 | -------- | ------ | -------- | -------- | -------- | -------- | -------- | -------- | ---- |
-| MC-201 | P0 | 编码会话属性符合低延迟要求 | `vt_realtime` 开启 | 创建编码会话后读取属性 | `RealTime` 为真，`AllowFrameReordering` 为假 | 待实测 | - | 可扩展 `test_vt_encoder.mm` |
+| MC-201 | P0 | 编码会话属性符合低延迟要求 | `vt_realtime` 开启 | 创建编码会话后读取属性 | `RealTime` 为真，`AllowFrameReordering` 为假 | 2026-12-07 本机：H.264 与 HEVC 真实会话读回 RealTime=true、AllowFrameReordering=false(`DeskLinkVtSession.Real*` 通过)；MaxFrameDelayCount 被编码器拒绝(-12900)，已回退 | Pass | 测试在 `test_desklink_vt_session.mm`，无法创建硬件会话时 SKIPPED |
 
 ## M3 至 M6
 | 测试编号 | 优先级 | 测试用例 | 前置条件 | 输入内容 | 预计结果 | 实际结果 | 是否通过 | 备注 |

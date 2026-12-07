@@ -22,6 +22,7 @@
 // local includes
 #include "src/logging.h"
 #include "src/platform/macos/av_img_t.h"
+#include "src/platform/macos/desklink_vt_session.h"
 #include "src/platform/macos/vt_encoder.h"
 #include "src/utility.h"
 #include "src/video.h"
@@ -118,7 +119,8 @@ namespace {
       if (prepare_status != noErr) {
         BOOST_LOG(warning) << "VTCompressionSessionPrepareToEncodeFrames failed: "sv << prepare_status;
       }
-      return true;
+      // DeskLink: refuse sessions that VideoToolbox did not back with a hardware encoder.
+      return desklink::vt::verify_session(session, codec, low_latency);
     }
 
     /**

@@ -57,6 +57,8 @@ set(PLATFORM_TARGET_FILES
         "${CMAKE_SOURCE_DIR}/src/platform/macos/desklink_privacy.h"
         "${CMAKE_SOURCE_DIR}/src/platform/macos/desklink_privacy_overlay.h"
         "${CMAKE_SOURCE_DIR}/src/platform/macos/desklink_privacy_overlay.mm"
+        "${CMAKE_SOURCE_DIR}/src/platform/macos/desklink_vt_session.cpp"
+        "${CMAKE_SOURCE_DIR}/src/platform/macos/desklink_vt_session.h"
         "${CMAKE_SOURCE_DIR}/src/platform/macos/display.mm"
         "${CMAKE_SOURCE_DIR}/src/platform/macos/display_helpers.h"
         "${CMAKE_SOURCE_DIR}/src/platform/macos/display_helpers.mm"
