@@ -1,0 +1,108 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T4",
+ "verified_sha": "1cfb2ce4348db84ed5b26c531fc51c5b3bb9645f",
+ "base_sha": "2bb8d88eda44159690908558674c9c9559783dbc",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:52e6af23-2a0c-4b74-abd8-5e889e2427ba",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:macos-latency:T4:1cfb2ce4348d",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "a0e5290128871ff688d13e3ea95858d089904e989366966da332aeb2c0ea90f4",
+  "output_tail": "x265 [info]: b-pyramid / weightp / weightb       : 0 / 0 / 0\nx265 [info]: References / ref-limit  cu / depth  : 1 / off / off\nx265 [info]: Rate Control / qCompress            : CRF-28.0 / 0.60\nx265 [info]: tools: rd=2 psy-rd=2.00 early-skip rskip mode=1 tmvp fast-intra\nx265 [info]: tools: strong-intra-smoothing deblock\nx265 [info]: frame I:      1, Avg QP:25.09  kb/s: 19.92   \n\nencoded 1 frames in 0.00s (265.04 fps), 19.92 kb/s, Avg QP:25.09"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 2bb8d88eda44159690908558674c9c9559783dbc..1cfb2ce4348db84ed5b26c531fc51c5b3bb9645f",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f53053620fc6fbff7bd471f6bc05b9e914e66ca40d769786506a927de1bb7882",
+   "output_tail": "+  EXPECT_EQ(activeSummary.totalCount, 2);\n+  EXPECT_EQ(activeSummary.displaySleepCount, 1);\n+  EXPECT_EQ(activeSummary.systemSleepCount, 1);\n+\n+  guard.end();\n+  EXPECT_EQ(summarize_own_streaming_assertions().totalCount, 0);\n+}\n+#endif"
+  },
+  {
+   "cmd": "make ci-local > /tmp/t4verify_ci_local.log 2>&1; echo \"exit=$?\" >> /tmp/t4verify_ci_local.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "git status --short --ignored | grep -v node_modules | head; uv run --no-project --with pytest python -m pytest -q -s verify_probe/test_probe_verify.py 2>&1 | tail -40",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "23501bf532c265115c1803c5c8e92434be3536b8487ef635684231cf1751d0ea",
+   "output_tail": "round=2 during=2/1 after=0/0\n \n.during=3 after=0\n \n.during=3\n \n.\n7 passed in 2.17s"
+  },
+  {
+   "cmd": "grep -n \"rev-parse\\|commit\" scripts/desklink_latency_bench.sh | head",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7060eddae01ac67f82c2b6ccf1e09ed7031024240ff61633e240f17bc29c0cbf",
+   "output_tail": "8:REPO_ROOT=\"$(git rev-parse --show-toplevel)\"\n97:COMMIT_TEXT=\"$(git rev-parse --short HEAD)\""
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "docs/modules/macos-capture.md",
+   "line": 152,
+   "description": "测量没有按子任务要求做。要求是用 T1 工具在改动前后各测一次，且终端切到后台运行；验收点要求测量表追加 M4/M5 改动前后行。实际只追加了两行改动后数据，改动前直接沿用 89be477e 的旧基线。文档也承认终端没有切到后台，测量时负载均值高达 46.40 和 18.31，而基线当时的负载没有记录。按文档自己的改善判定规则第 4 条，p95 增量 0.73 到 1.67 ms 属于变差；子任务规定有回归就回退，本次改为写理由后保留改动，结论等级只有未确认。这个验收点未满足。",
+   "evidence": "docs/modules/macos-capture.md:59-64 原文写着'改动前取表中两行基线''p95 为 9.50、9.31 ms(基线 7.83、8.58)''按改善判定规则字面算属\"变差\"''终端未切到后台运行'；测量表 :150-153 只新增了两行'M4M5-改动后'，没有 M4/M5 改动前行。"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/macos-capture.md",
+   "line": 152,
+   "description": "两行改动后测量的提交号写成 2bb8d88e，这是改动前的父提交。原因是测量脚本记录 git rev-parse --short HEAD，而测量时改动还没提交，所以表中提交号与实际被测代码对不上。",
+   "evidence": "scripts/desklink_latency_bench.sh:97 COMMIT_TEXT=\"$(git rev-parse --short HEAD)\"；本次提交为 1cfb2ce4，父提交为 2bb8d88e。"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/macos-capture.md",
+   "line": 7,
+   "description": "模块文档头没有随改动更新：状态仍写'规划中，尚未开始编码'；关联代码没有列出 desklink_session_power.{h,mm} 和 misc.mm，关联测试也没有列出 test_desklink_session_power.mm。",
+   "evidence": "docs/modules/macos-capture.md:5-7 原文。"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/macos-capture.md",
+   "line": 77,
+   "description": "pmset 核验用的是链接 desklink_session_power.mm 的最小程序，不是真实串流会话，没有走 stream.cpp 到 platf::streaming_will_start 的调用路径。MC-501 规定的整机实测也没有执行。文档已如实标为未确认，但子任务要求的会话期间 pmset 核验只是间接满足。",
+   "evidence": "docs/modules/macos-capture.md:77-86；test_cases/unit/macos-capture.md 中 MC-401、MC-501 的是否通过列均为'未确认'。"
+  },
+  {
+   "severity": "minor",
+   "file": "tests/unit/platform/macos/test_desklink_session_power.mm",
+   "line": 150,
+   "description": "测试有断言偏弱和漏测分支的问题：EndReleasesEverything 和 DestructorReleasesAutomatically 只检查 releasedIds.size()==2，不核对释放的编号是否就是创建时拿到的编号；begin_activity 失败的分支(需要跳过 end_activity)没有任何用例；真实后端冒烟用例只核对两个 IOPM 断言，不核验活动声明确实生效、选项包含 NSActivityLatencyCritical。行为本身由探测用例证明是正确的，但现有测试发现不了这几类回归。",
+   "evidence": "探测用例 test_probe[activity_fail] 通过(输出 created=2 end_activity=0 released=2 live=0)，说明行为正确，只是单元测试没有覆盖。"
+  },
+  {
+   "severity": "minor",
+   "file": "src/platform/macos/desklink_session_power.h",
+   "line": 92,
+   "description": "布尔成员名 is_began 语法不通，began 是过去式；建议改为 is_started 或 is_begun。另外 .mm 里的局部变量用驼峰命名(activityReason、assertionId)，与成员和函数的蛇形命名混用。",
+   "evidence": "desklink_session_power.h:92 'bool is_began = false;'；desklink_session_power.mm:37、59 的局部变量命名。"
+  },
+  {
+   "severity": "minor",
+   "file": "src/platform/macos/desklink_session_power.mm",
+   "line": 37,
+   "description": "begin_activity 会在 stream.cpp 的会话线程(非主线程)上创建 autorelease 对象(stringWithUTF8String 的返回值、beginActivityWithOptions 的返回值)，周围没有 @autoreleasepool。每次会话都留下少量对象，要等线程退出才释放。",
+   "evidence": "desklink_session_power.mm:37-38；调用点 src/stream.cpp:2378 在会话线程上执行。"
+  }
+ ],
+ "created_at": "2026-12-07T13:08:46Z"
+}
