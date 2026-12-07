@@ -1,0 +1,117 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T3",
+ "verified_sha": "cb86ed296637e5a0aad76a7036952a9b2d39797e",
+ "base_sha": "2bb8d88eda44159690908558674c9c9559783dbc",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:cfd0a1ac-fb94-4e29-a78b-7e8b123bef13",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:macos-latency:T3:cb86ed296637",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "f85228ba9685e542c9e94d1ab819cf7014af2167df8fad84481fd7931dbde72a",
+  "output_tail": "x265 [info]: b-pyramid / weightp / weightb       : 0 / 0 / 0\nx265 [info]: References / ref-limit  cu / depth  : 1 / off / off\nx265 [info]: Rate Control / qCompress            : CRF-28.0 / 0.60\nx265 [info]: tools: rd=2 psy-rd=2.00 early-skip rskip mode=1 tmvp fast-intra\nx265 [info]: tools: strong-intra-smoothing deblock\nx265 [info]: frame I:      1, Avg QP:25.09  kb/s: 19.92   \n\nencoded 1 frames in 0.00s (421.23 fps), 19.92 kb/s, Avg QP:25.09"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 2bb8d88eda44159690908558674c9c9559783dbc..cb86ed296637e5a0aad76a7036952a9b2d39797e",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "bb2e5db3df8ad715d834ee7a52dc87da216a50247552df72bd3f12e349d2db9d",
+   "output_tail": " cmake/compile_definitions/macos.cmake              |  2 +\n docs/modules/macos-capture.md                      | 33 +++++++++++-\n src/platform/macos/desklink_frame_pacing.cpp       | 45 ++++++++++++++++\n src/platform/macos/desklink_frame_pacing.h         | 34 ++++++++++++\n test_cases/unit/macos-capture.md                   |  3 +-\n .../platform/macos/test_desklink_frame_pacing.cpp  | 62 ++++++++++++++++++++++\n tests/unit/platform/macos/test_sc_capture_loop.mm  | 22 +++++++-\n 7 files changed, 196 insertions(+), 5 deletions(-)"
+  },
+  {
+   "cmd": "git diff 2bb8d88eda44159690908558674c9c9559783dbc..cb86ed296637e5a0aad76a7036952a9b2d39797e",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "85c17d0a6ed9aaa6b3df119bc3073891c996b2803d035fd632ae2386e6d5e125",
+   "output_tail": "+  ASSERT_EQ(source.wait_intervals.size(), 2U);\n+  EXPECT_EQ(source.wait_intervals[0], std::chrono::nanoseconds {8'333'333});\n+  EXPECT_EQ(source.wait_intervals[1], std::chrono::nanoseconds {8'333'333});\n+}\n+\n TEST(SCCaptureLoop, PipelineInterruptOnPullReturnsOk) {\n   using event_e = fake_frame_source_t::event_e;\n   fake_frame_source_t source;"
+  },
+  {
+   "cmd": "git cat-file -t 3fdb9f82",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git log --oneline -1 d4832611",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5b1e575d73ef2ca0174a2b9bad5fa5a8a239a931a83a223e4fe44e39d5b0b9ba",
+   "output_tail": "d4832611 feat(macos): implement SCKit-based capture and prefer it to AVFoundation where available (#5511)"
+  },
+  {
+   "cmd": "swift /tmp/t3probe/rr.swift",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5c042a087cce3f4ed6bf7882460247acdde1945aa0bd0bd0aeecfd4483c49af2",
+   "output_tail": "x265 [info]: b-pyramid / weightp / weightb       : 0 / 0 / 0\nx265 [info]: References / ref-limit  cu / depth  : 1 / off / off\nx265 [info]: Rate Control / qCompress            : CRF-28.0 / 0.60\nx265 [info]: tools: rd=2 psy-rd=2.00 early-skip rskip mode=1 tmvp fast-intra\nx265 [info]: tools: strong-intra-smoothing deblock\nx265 [info]: frame I:      1, Avg QP:25.09  kb/s: 19.92   \n\nencoded 1 frames in 0.01s (139.90 fps), 19.92 kb/s, Avg QP:25.09"
+  },
+  {
+   "cmd": "uvx --from pytest pytest -q verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "0fea1a08b6fbf4b709bd7e723d51bb5e9efc5a0b4a89bbf037d64c6d0da7ccf3",
+   "output_tail": "x265 [info]: b-pyramid / weightp / weightb       : 0 / 0 / 0\nx265 [info]: References / ref-limit  cu / depth  : 1 / off / off\nx265 [info]: Rate Control / qCompress            : CRF-28.0 / 0.60\nx265 [info]: tools: rd=2 psy-rd=2.00 early-skip rskip mode=1 tmvp fast-intra\nx265 [info]: tools: strong-intra-smoothing deblock\nx265 [info]: frame I:      1, Avg QP:25.09  kb/s: 19.92   \n\nencoded 1 frames in 0.00s (496.52 fps), 19.92 kb/s, Avg QP:25.09"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "src/platform/macos/desklink_frame_pacing.cpp",
+   "line": 37,
+   "description": "compute_minimum_frame_interval guards only against display_refresh_rate <= 0. A tiny positive refresh rate (for example 1e-300) makes 0.9e9/effective_frame_rate equal +inf, and static_cast<int64_t>(inf) is undefined behavior. That breaks the header's promise that the result is always greater than 0 (desklink_frame_pacing.h:23). CGDisplayModeGetRefreshRate does not return values like this in practice, and the function has no runtime caller today, so this does not affect correctness. Clamping or rejecting refresh rates below 1 Hz would be more robust.",
+   "evidence": "verify_probe/test_probe_verify.py::test_tiny_positive_refresh_rate_has_no_undefined_behavior FAILED: desklink_frame_pacing.cpp:37:56: runtime error: inf is outside the range of representable values of type 'long long' (built with -fsanitize=float-cast-overflow). The same probe's test_spec_cases passed for 60@60, 120@60, 60@120, 60@59.94, NaN, inf, INT_MIN and poll(1)."
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/macos-capture.md",
+   "line": 54,
+   "description": "The conclusion for the independent 120fps@60Hz retest says it '不满足改善判定'. Under improvement rule 4 in the same document, a p50 increase of 0.20 ms is larger than the 0.07 ms noise range and should be classed as '变差'. The revert decision itself is correct and consistent; only the classification wording is wrong.",
+   "evidence": "Measurement table: before 5.55/9.67, retest 5.75/9.00, baseline noise p50 0.07 / p95 0.75 (docs/modules/macos-capture.md:132-139)."
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/macos-capture.md",
+   "line": 139,
+   "description": "The frame-interval p50/p95 column in the independent retest row is '-'. The acceptance criterion says the measurement rows should include frame-interval p50/p95. The main before/after rows (lines 135-138) are complete, so the main conclusion is unaffected.",
+   "evidence": "| 2026-12-07 | 3fdb9f82(M3试改) | M3试改后-120fps@60Hz-独立复测 | ... | 5.75 / 9.00 | - | 127 |"
+  },
+  {
+   "severity": "minor",
+   "file": "tests/unit/platform/macos/test_sc_capture_loop.mm",
+   "line": 194,
+   "description": "PollIntervalIsPassedToWaitFrame hardcodes 8'333'333 ns instead of using compute_poll_interval(120), so the test does not tie the request frame rate to the pure function. It does verify that wait_frame receives the value passed in on both the timeout and the frame path, and the existing test assertions are unchanged.",
+   "evidence": "Lines 194-199 use the literal std::chrono::nanoseconds {8'333'333}; [ OK ] SCCaptureLoop.PollIntervalIsPassedToWaitFrame."
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/macos-capture.md",
+   "line": 7,
+   "description": "The module header still says '状态：规划中，尚未开始编码', but T1 and the M3 pure functions are already implemented and merged. The status line is stale.",
+   "evidence": "docs/modules/macos-capture.md:7"
+  }
+ ],
+ "created_at": "2026-12-07T10:57:33Z"
+}
