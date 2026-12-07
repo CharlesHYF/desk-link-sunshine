@@ -2,8 +2,8 @@
 > 模块职责：在 DeskLink 的 Sunshine 分支里逐项检查并优化 macOS 被控端从抓屏、编码到输入注入的延迟
 > 负责人：Claude Opus 5.5
 > 需求来源：DeskLink `docs/prd.md` 3.12 macOS 被控端延迟优化；防窥模式路线 B 见 3.10
-> 关联代码：`src/platform/macos/sc_capture.mm`、`src/platform/macos/vt_encoder.mm`、`src/platform/macos/display.mm`、`src/platform/macos/input.cpp`、`src/platform/macos/desklink_latency_stats.cpp`、`src/platform/macos/desklink_frame_pacing.cpp`、`scripts/desklink_latency_bench.sh`、`tools/macos-latency-bench/`
-> 关联测试：`tests/unit/platform/macos/test_vt_encoder.mm`、`tests/unit/platform/macos/test_sc_capture_loop.mm`、`tests/unit/platform/macos/test_desklink_latency_stats.cpp`、`tests/unit/platform/macos/test_desklink_latency_bench.mm`、`tests/unit/platform/macos/test_desklink_frame_pacing.cpp`
+> 关联代码：`src/platform/macos/sc_capture.mm`、`src/platform/macos/vt_encoder.mm`、`src/platform/macos/display.mm`、`src/platform/macos/input.cpp`、`src/platform/macos/desklink_latency_stats.cpp`、`src/platform/macos/desklink_vt_session.cpp`、`src/platform/macos/desklink_frame_pacing.cpp`、`scripts/desklink_latency_bench.sh`、`tools/macos-latency-bench/`
+> 关联测试：`tests/unit/platform/macos/test_desklink_vt_session.mm`、`tests/unit/platform/macos/test_vt_encoder.mm`、`tests/unit/platform/macos/test_sc_capture_loop.mm`、`tests/unit/platform/macos/test_desklink_latency_stats.cpp`、`tests/unit/platform/macos/test_desklink_latency_bench.mm`、`tests/unit/platform/macos/test_desklink_frame_pacing.cpp`
 > 状态：规划中，尚未开始编码；每个优化项开工前先补全本文件对应小节并评审
 
 ## 总体要求
@@ -23,17 +23,59 @@
 
 ## M1 硬件编码
 ### 功能描述
-会话建立时确认 VideoToolbox 选中的是硬件编码器；硬件编码不可用时不静默回落软件编码，而是记录日志并向 desk-link 服务报告，由 DeskLink 界面提示用户。
+会话建立时用 `VTSessionCopyProperty` 读取 `kVTCompressionPropertyKey_UsingHardwareAcceleratedVideoEncoder`，经 `desklink::vt::verify_hardware_encoder` 判定；值为 false 或读取失败按不可用处理，`init_encoder` 返回 false。唯一例外见下方"实测结论"：低延迟码控会话不支持该属性，改由 `verify_hardware_session` 以创建时的硬件要求判定。上游已在 `create_session` 设置 `RequireHardwareAcceleratedVideoEncoder`(`vt_encoder.mm:251`)，VideoToolbox 不会静默回落软件编码，本项是创建后的二次核验。
 
 ### 入参与返回
-待评审：报告方式(日志关键字或管理接口字段)需与 DeskLink 的 desk-link 服务一起确定。
+- 入参：已创建且完成属性设置的 `VTCompressionSessionRef`、编码类型。
+- 返回：`verify_session` 返回硬件编码是否可用；日志是唯一的报告渠道，不新增管理接口(已在 decisions 定为固定日志关键字)。
+- 可用时 info 日志 `DESKLINK_HW_ENCODER codec=<h264|hevc>`；低延迟码控会话读不到属性、靠创建时硬件要求判定时，行尾追加 ` verified_by=require_spec`。
+- 不可用时 error 日志 `DESKLINK_HW_ENCODER_UNAVAILABLE codec=<h264|hevc> status=<OSStatus>`，status 为属性读取的返回码，读取成功但值为 false 时为 0。
 
 ### 异常场景
-- 机型不支持所选编码格式的硬件编码：返回明确错误，不回落软件编码。
+- 机型不支持所选编码格式的硬件编码：`VTCompressionSessionCreate` 因 `RequireHardwareAcceleratedVideoEncoder` 失败，`init_encoder` 返回 false，不回落软件编码。
+- 会话创建成功但属性读回 false 或读取失败：输出不可用日志，`init_encoder` 返回 false。
+
+### 实测结论
+- 实测机 Apple M5、macOS 26.5.1，探针程序分别以标准码控与低延迟码控创建 H.264、HEVC 硬件会话并读取属性。
+- 标准码控会话：`UsingHardwareAcceleratedVideoEncoder` 读取成功，值为 true。
+- 低延迟码控会话(Apple Silicon 上 H.264 与 HEVC 的实际路径，见 `try_low_latency`)：读取返回 -12900(`kVTPropertyNotSupportedErr`)，该属性不在会话的支持属性字典里，创建后与 `PrepareToEncodeFrames` 后都一样。
+- 若按"读取失败即不可用"处理，本机所有低延迟会话都会被拒绝，因此 `verify_hardware_session` 规定：读取成功时以值为准；仅当读取返回 -12900 且会话创建时设置了 `RequireHardwareAcceleratedVideoEncoder`(VideoToolbox 没有硬件编码器时创建本身会失败)才按可用处理；值为 false 或其他读取错误仍按不可用，`init_encoder` 返回 false。
+- 低延迟路径上"读回 true"无法实现，是对子任务验收口径的偏离，已在测试里按此区分，需负责人确认。
+- 保留结论：M1 属正确性项，测量见测量表，延迟无回归，保留。
+
+### Sunshine 层回落结论
+VideoToolbox 初始化失败后，Sunshine 会回落 libx264，配置 `encoder=videotoolbox` 不能阻止回落：
+- 编码器列表末尾是软件编码器：`&videotoolbox, &software`(`src/video.cpp:1619-1621`)，软件编码器使用 libx264(`src/video.cpp:1361`)。
+- 配置了 `encoder` 时，探测到同名编码器验证失败就把它从列表删除(`src/video.cpp:3727-3729`)，只记录 "Couldn't find any working encoder matching"(`src/video.cpp:3744`)。
+- 随后 `chosen_encoder` 仍为空，进入"继续尝试剩余编码器"循环(`src/video.cpp:3794-3815`)，验证通过的 `software` 会被选中。
+- 因此 `encoder=videotoolbox` 只能提高 VideoToolbox 的优先级，不能禁止回落；要禁止回落只能改 `video.cpp`，本任务不改。DeskLink 侧需在日志中发现 `DESKLINK_HW_ENCODER_UNAVAILABLE` 后提示用户，并可检查实际选中的编码器名称。
+
+### vt_encoder.mm 改动登记
+- 新增 `#include "src/platform/macos/desklink_vt_session.h"`。
+- `init()` 末尾 `return true` 改为 `return desklink::vt::verify_session(session, codec, low_latency)`(M1 与 M2 的日志共用此调用点)。
+- M2 曾在 `AllowFrameReordering` 设置之后加 `MaxFrameDelayCount=0`，因编码器拒绝且无效果已回退，`vt_encoder.mm` 里没有该设置。
 
 ## M2 实时与低延迟码控
 ### 功能描述
-确认 DeskLink 下发的配置开启 `vt_realtime`，并核验低延迟码控在 H.264 与 HEVC 下都生效。
+核验 `RealTime`、`AllowFrameReordering` 与低延迟码控在 H.264 与 HEVC 下都生效，会话创建后输出一行 `DESKLINK_VT_SESSION codec=<h264|hevc> realtime=<true|false|unknown> reorder=<...> max_frame_delay=<数值|unknown> low_latency_rc=<true|false>`，由 `desklink::vt::build_low_latency_report` 读取、`build_low_latency_log_line` 组装。
+
+### 入参与返回
+- 入参：已创建的压缩会话，会话是否以低延迟码控创建。
+- 返回：低延迟属性报告；读取失败的字段在日志中写 `unknown`，不影响会话。
+
+### vt_realtime 默认值
+- 默认启用：`config.cpp` 默认值结构的第一项为 1(`src/config.cpp:758-759`)，配置页默认 `"enabled"`(`src_assets/common/assets/web/configs/config_tabs.json:156`)。
+- `vt_realtime` 由 `rt_from_view` 解析(`src/config.cpp:543-549`，读取处 `src/config.cpp:1745`)：只有 `disabled`、`off`、`0` 解析为 0，其他文本(含未设置)都是 1。
+- 本任务不改默认配置，DeskLink 无需额外下发。
+
+### MaxFrameDelayCount 结论：回退
+- 实测(Apple M5、macOS 26.5.1)：对标准与低延迟码控的 H.264、HEVC 会话，`VTSessionSetProperty(MaxFrameDelayCount)` 设 0、1、3、-1 全部返回 -12900(`kVTPropertyNotSupportedErr`)，连标准码控默认读到的 3 也无法写回；低延迟码控会话读取该属性同样返回 -12900。
+- 该属性在这套编码器上只读或不受支持，设置没有效果，只会每次会话多一条 warning，因此按"无改善则回退"撤销 `vt_encoder.mm` 里的设置，只保留读取报告(低延迟会话显示 `unknown`)。
+- 测量表中改动前后差异在噪声范围内，也印证改动无效果。
+
+### 实测结论
+- 实际会话读回：`RealTime=true`、`AllowFrameReordering=false`，H.264 与 HEVC 一致，低延迟码控均为启用，对应测试 `DeskLinkVtSession.Real*`。
+- 标准码控会话的 `AllowFrameReordering` 默认值为 true，上游在创建后显式设为 false(`vt_encoder.mm:76`)，设置生效。
 
 ## M3 帧节奏
 ### 功能描述
@@ -154,9 +196,15 @@ VideoToolbox 编码器带 `PARALLEL_ENCODING` 标志(`src/video.cpp:1599`)，串
 | ---- | ------ | ---- | ---------- | -------- | ------------ | ---- | ---- | -------------------- | ---------------- | -------- |
 | 2026-12-07 | 89be477e | 基线-第1次 | Apple M5 / macOS 26.5.1 | h264 | 1920x1080@60 | 180 秒 | 10709 | 5.30 / 7.83 | 16.72 / 18.18 | 41 |
 | 2026-12-07 | 89be477e | 基线-第2次 | Apple M5 / macOS 26.5.1 | h264 | 1920x1080@60 | 180 秒 | 10725 | 5.23 / 8.58 | 16.75 / 18.77 | 15 |
+| 2026-12-07 | 2bb8d88e | M1M2改动前 | Apple M5 / macOS 26.5.1 | h264 | 1920x1080@60 | 180 秒 | 10792 | 5.03 / 6.58 | 16.65 / 17.97 | 1 |
+| 2026-12-07 | 2bb8d88e | M1M2改动后 | Apple M5 / macOS 26.5.1 | h264 | 1920x1080@60 | 180 秒 | 10797 | 5.08 / 6.18 | 16.67 / 18.18 | 0 |
+| 2026-12-07 | 2bb8d88e | M1M2改动前 | Apple M5 / macOS 26.5.1 | hevc | 1920x1080@60 | 180 秒 | 10718 | 5.55 / 8.04 | 16.67 / 18.50 | 42 |
+| 2026-12-07 | 2bb8d88e | M1M2改动后 | Apple M5 / macOS 26.5.1 | hevc | 1920x1080@60 | 180 秒 | 10794 | 5.43 / 7.86 | 16.66 / 17.99 | 2 |
 | 2026-12-07 | 2bb8d88e | M6-鼠标1000Hz-30秒(调用耗时 p50 0.35 / p95 2.63 ms，发送 30000 / 接收 30000) | Apple M5 / macOS 26.5.1 | - | - | 30 秒 | - | - | - | - |
 | 2026-12-07 | 2bb8d88e | M3改动前-60fps@60Hz | Apple M5 / macOS 26.5.1 | h264 | 1920x1080@60 | 180 秒 | 10793 | 5.26 / 8.22 | 16.69 / 18.14 | 0 |
 | 2026-12-07 | 2bb8d88e | M3改动前-120fps@60Hz | Apple M5 / macOS 26.5.1 | h264 | 1920x1080@120 | 180 秒 | 10785 | 5.55 / 9.67 | 16.77 / 18.44 | 0 |
 | 2026-12-07 | 2bb8d88e+M3试改 | M3试改后-60fps@60Hz | Apple M5 / macOS 26.5.1 | h264 | 1920x1080@60 | 180 秒 | 10792 | 5.31 / 8.01 | 16.71 / 17.99 | 2 |
 | 2026-12-07 | 2bb8d88e+M3试改 | M3试改后-120fps@60Hz | Apple M5 / macOS 26.5.1 | h264 | 1920x1080@120 | 180 秒 | 10791 | 5.27 / 7.43 | 16.73 / 17.95 | 147 |
 | 2026-12-07 | 3fdb9f82(M3试改) | M3试改后-120fps@60Hz-独立复测 | Apple M5 / macOS 26.5.1 | h264 | 1920x1080@120 | 180 秒 | 10772 | 5.75 / 9.00 | - | 127 |
+
+T2(M1、M2)的四行：提交号 2bb8d88e 为改动基线，"改动后"为同提交加未提交的 T2 改动，H.264 与 HEVC 各前后一次。按改善判定规则，H.264 的 p50 差 +0.05 ms、p95 差 -0.40 ms，均在噪声范围(0.07 / 0.75 ms)内；HEVC 的 p50 差 -0.12 ms、p95 差 -0.18 ms，没有同参数两次基线，沿用 H.264 噪声范围，判定为无明显变化。M1 无延迟回归，保留；M2 的 MaxFrameDelayCount 无效，已回退。
