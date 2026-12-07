@@ -1,0 +1,105 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "e449ab6355ff5878edd37fcd1e09ab97e0095be1",
+ "base_sha": "89be477e5caeb6724b6ba83e515d7134b36dde9e",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:22996f83-6cd0-4957-be7c-580da5d3ff7a",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:macos-latency:T1:e449ab6355ff",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "3702bf1d5b5d6326eebd0d077e2a3c7a93b07f8477109943119033466b31e063",
+  "output_tail": "x265 [info]: b-pyramid / weightp / weightb       : 0 / 0 / 0\nx265 [info]: References / ref-limit  cu / depth  : 1 / off / off\nx265 [info]: Rate Control / qCompress            : CRF-28.0 / 0.60\nx265 [info]: tools: rd=2 psy-rd=2.00 early-skip rskip mode=1 tmvp fast-intra\nx265 [info]: tools: strong-intra-smoothing deblock\nx265 [info]: frame I:      1, Avg QP:25.09  kb/s: 19.92   \n\nencoded 1 frames in 0.00s (249.88 fps), 19.92 kb/s, Avg QP:25.09"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 89be477e5caeb6724b6ba83e515d7134b36dde9e..e449ab6355ff5878edd37fcd1e09ab97e0095be1; git log -1 --format='%H%n%an%n%B' HEAD",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "8cc621e1307a3d675c728ce837e21129cb991a1067ae02c922369294c7a43c3b",
+   "output_tail": "e449ab6355ff5878edd37fcd1e09ab97e0095be1\nCharlesHYF\nfeat(macos-capture): 新增本机抓屏到编码延迟测量工具\n\n新增统计库(nearest-rank 的 p50/p95、负值拒收、单行输出)、DeskLinkLatencyBench.CaptureToEncoded 基准用例、全屏运动画面程序与 scripts/desklink_latency_bench.sh，并增加 make latency-bench。\n基准经真实 sc_capture 与 VideoToolbox 编码路径测量抓屏到编码完成、帧间隔与重复帧数；未设置 DESKLINK_LATENCY_BENCH=1 时跳过，不影响 CI。\n模块文档补充测量方法、改善判定规则与测量表，并写入同参数两次 180 秒基线，供后续优化项改动前后对比。\n"
+  },
+  {
+   "cmd": "git diff 89be477e5caeb6724b6ba83e515d7134b36dde9e..e449ab6355ff5878edd37fcd1e09ab97e0095be1 -- Makefile cmake src scripts docs test_cases tools",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "94d128030a9be4ba7c77bc593e7aaf33f02c095e6d068aa99e2637266a127085",
+   "output_tail": "+      });\n+    }\n+\n+    [application run];\n+  }\n+\n+  return 0;\n+}"
+  },
+  {
+   "cmd": "make ci-local > /tmp/verify_t1_ci_local.log 2>&1; echo \"exit=$?\"; tail -40 /tmp/verify_t1_ci_local.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "8b4b81a9acd38d331222e2f4c147b1ccb89a5a75ac837064bc296e7758aaa5c0",
+   "output_tail": "\u001b[0;32m[  SKIPPED ] \u001b[mExternalCommands/ExternalCommandTest.RunExternalCommand/Flatpak_installer_preserves_literal_shell_syntax\n\u001b[0;32m[  SKIPPED ] \u001b[mExternalCommands/ExternalCommandTest.RunExternalCommand/Flatpak_installer_stops_after_module_configuration_failure\n\u001b[0;32m[  SKIPPED ] \u001b[mExternalCommands/ExternalCommandTest.RunExternalCommand/Flatpak_installer_stops_after_missing_udev_rules\n\u001b[0;32m[  SKIPPED ] \u001b[mExternalCommands/ExternalCommandTest.RunExternalCommand/Flatpak_installer_stops_after_udev_installation_failure\n\u001b[0;32m[  SKIPPED ] \u001b[mExternalCommands/ExternalCommandTest.RunExternalCommand/Flatpak_installer_stops_after_udev_reload_failure\n[OK] 测试执行完毕(Web 界面、校验脚本与 macOS 原生单元测试)。\n[OK] test 通过，用时 60 秒。\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "PROBE_SMOKE=1 python3 verify_probe/test_probe_verify.py 2>&1 | tail -60",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "docs/modules/macos-capture.md",
+   "line": 56,
+   "description": "The 测量方法 section says the tool matches the src/video.cpp sync encode path (captureThreadSync), with convert and encode_frame called in order inside the capture callback. That is false. The VideoToolbox encoder is flagged PARALLEL_ENCODING, so production uses capture_async: the capture thread only pushes the image onto the images queue, and encode_run encodes it on a separate thread. The bench encodes synchronously inside the capture callback, which has two effects. It leaves out the cross-thread queue handoff that real streaming has. It also blocks the SC capture loop while encoding, which changes frame interval and frame-drop behavior. Later tasks T2-T5 rely on this tool to judge improvements, so the doc's 'matches the real path' claim leads to wrong conclusions, and changes to threading or queueing cannot be measured. This breaks the evidence-driven red line. Fix: correct the doc to say the tool measures a sync path that differs from production and list which parts it leaves out. Or change the bench to use the same capture/encode thread split as capture_async.",
+   "evidence": "src/video.cpp:1599 shows the videotoolbox encoder_t flags = PARALLEL_ENCODING. src/video.cpp:3280-3281 shows `if (encoder->flags & PARALLEL_ENCODING) { capture_async(...) }`. src/video.cpp:1933 shows `capture_ctx->images->raise(img);` (the capture thread only enqueues). capture_async at src/video.cpp:3244 calls encode_run on its own thread. The bench at tests/unit/platform/macos/test_desklink_latency_bench.mm:233-241 calls convert and encode_frame synchronously inside push_captured_image."
+  },
+  {
+   "severity": "minor",
+   "file": "scripts/desklink_latency_bench.sh",
+   "line": 67,
+   "description": "When DESKLINK_LATENCY_SECONDS is not an integer, the script never reaches the test binary's 'value is invalid' message. Under set -u, `$((SECONDS_TOTAL + 60))` fails with an unbound-variable error inside the background child. That child runs the inherited EXIT trap and deletes WORK_DIR. The parent keeps going, the bench_output.txt redirect fails, and test_sunshine never runs. All the user sees is unrelated 'No such file or directory' errors. MC-014 was only checked against test_sunshine directly and did not cover going through the script. Fix: validate SECONDS_TOTAL as an integer in the script before launching the helper.",
+   "evidence": "Probe test_invalid_seconds_reports_reason_from_test FAILED. stderr: 'desklink_latency_bench.sh: line 67: abc: unbound variable' / 'line 72: .../bench_output.txt: No such file or directory' / '[NG] 基准用例失败，退出码 1。', with no '不合法' anywhere."
+  },
+  {
+   "severity": "minor",
+   "file": "tests/unit/platform/macos/test_desklink_latency_bench.mm",
+   "line": 250,
+   "description": "The frame-interval distribution only counts frames that converted and encoded successfully. When convert or encode_frame fails (lines 233, 241), the function returns early, and the next interval spans two capture intervals. The spec defines the interval as the frame_timestamp difference between adjacent real captured frames, so the interval should be recorded independently of encode success.",
+   "evidence": "Code reading: frame_interval.add_sample and previous_timestamp are only updated after the encoded_frame.data.empty() check. The early returns at lines 233-236 and 241-244 skip the interval update."
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/macos-capture.md",
+   "line": 10,
+   "description": "Two places in the module doc were not updated to match this change. Line 7 still says the status is 规划中，尚未开始编码 (planning, no code yet), but the measurement tool is now implemented. Line 10 says measurement results go into the DeskLink repo's docs/notes.md and that this file only records method and conclusions, which contradicts the new 测量表 section at the end of the file.",
+   "evidence": "nl -ba docs/modules/macos-capture.md: line 7 '状态：规划中，尚未开始编码', line 10 '测量结果写进 DeskLink 仓库的 `docs/notes.md`，本文件只记录做法与结论', followed by the new '## 测量表' section."
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/macos-capture.md",
+   "line": 87,
+   "description": "The noise range is the difference between only two baseline runs (p50 differs by 0.07 ms, p95 by 0.75 ms). That sample is too small, and an extremely narrow p50 threshold makes it easy to call noise an improvement. In addition, DeskLink docs/decisions.md has no improvement rule, but the task description says to follow decisions. The doc admits on line 91 that the rule still needs owner review. The owner needs to decide.",
+   "evidence": "grep '噪声|改善判定' /Library/CodeProject/desk-link/docs/ finds no improvement rule in decisions.md. In this run's own smoke test, p95 was 8.21 ms, while the two baselines gave 7.83 and 8.58 ms."
+  },
+  {
+   "severity": "minor",
+   "file": "tests/unit/platform/macos/test_desklink_latency_bench.mm",
+   "line": 157,
+   "description": "The block comment describes the report_skip_reason lambda, but it sits above `std::string skip_reason;` instead of directly above the lambda it explains. This breaks the AGENTS.md section 2 rule that a comment goes on the line directly above what it explains.",
+   "evidence": "Line 157 is the comment, line 159 is `std::string skip_reason;`, line 160 is `auto report_skip_reason = ...`."
+  },
+  {
+   "severity": "minor",
+   "file": "scripts/desklink_latency_bench.sh",
+   "line": 30,
+   "description": "trap cleanup EXIT INT TERM does not exit after the INT/TERM handler runs, so bash keeps executing the rest of the script after cleanup has already deleted WORK_DIR, producing a string of 'file not found' errors. If TERM is sent only to the script, bash also waits for the foreground test_sunshine to finish before running the handler, so the motion window stays open until the test ends.",
+   "evidence": "Code reading: cleanup has no exit, and the trap uses the same handler for INT/TERM as for EXIT."
+  }
+ ],
+ "created_at": "2026-12-07T02:26:18Z"
+}
