@@ -51,6 +51,26 @@
 ### 功能描述
 测量控制端输入到被控端事件投递的耗时，检查高频鼠标移动时是否丢事件或合并过度。
 
+### 检查方法
+基准用例 `DeskLinkInputBench.MouseMove`(`tests/unit/platform/macos/test_desklink_input_bench.mm`)用 `platf::input()` 创建输入上下文，以 1000 Hz 调用 `platf::move_mouse`，持续 `DESKLINK_INPUT_SECONDS` 秒(默认 30)。同时用 `kCGHIDEventTap` 上的 listen-only `CGEventTap` 统计 mouseMoved 事件数与 `kCGMouseEventDeltaX` 累计值。运行方法与权限见 `tools/macos-latency-bench/desklink_input_bench.md`。
+
+### 检查结论
+2026-12-07 本机(Apple M5、macOS 26.5.1)实跑 30 秒：
+- 单次 `platf::move_mouse` 调用耗时 p50 0.25 ms、p95 1.13 ms、均值 0.43 ms、最大 29.83 ms，样本 30000 个。
+- 发送 30000 个事件，监听到 30000 个，没有丢事件。
+- 带符号位移总和发送 0、接收 0；位移绝对值总和发送 60000、接收 60000，没有合并，也没有位移丢失。
+- 结论：1000 Hz 鼠标移动在本机没有丢事件，也没有被合并。未发现需要修改实现的缺陷。
+
+### 依据
+- 注入路径：`platf::move_mouse` 转发到 `virtualhid::move_mouse`(`src/platform/virtualhid_input.cpp:1184-1185`)，再调用 `lvh::Mouse::move_relative`(`src/platform/virtualhid_input.cpp:900-903`)；`src/platform/macos/input.cpp` 只提供鼠标位置与能力查询，不参与注入。
+- 原始输出：`DESKLINK_LATENCY label=input_move_mouse_call samples=30000 min_ms=0.15 max_ms=29.83 mean_ms=0.43 p50_ms=0.25 p95_ms=1.13` 与 `DESKLINK_INPUT seconds=30 send_rate_hz=1000 elapsed_s=30.08 sent_events=30000 received_events=30000 sent_signed_dx=0 received_signed_dx=0 sent_abs_dx=60000 received_abs_dx=60000`。
+
+### 检查范围的限制
+- 调用耗时只含提交给 libvirtualhid 的同步调用，不含事件到达应用的时延。
+- 事件监听位于 HID 事件入口，证明事件已进入系统事件流，不证明每个应用都收到。
+- 最大值 29.83 ms 是单个样本，p95 为 1.13 ms，没有定位到原因；调用内部是 libvirtualhid 的实现，不在本任务范围内。
+- 只在单机单次 30 秒上实跑，没有在高负载(抓屏与编码同时运行)下测量。
+
 ## 测量方法
 ### 功能描述
 提供可重复的本机测量工具，每个优化项改动前后各测一次，比较抓屏到编码完成的耗时分布。工具不改动上游文件，抓屏与编码调用真实的 `platf::display(mem_type_e::videotoolbox)` 与 `vt_encode_device_t`，但线程模型与串流会话不同：工具在抓屏回调内同步执行 `convert` 与 `encode_frame`，详见下方"与串流路径的差异"。
@@ -108,3 +128,4 @@ VideoToolbox 编码器带 `PARALLEL_ENCODING` 标志(`src/video.cpp:1599`)，串
 | ---- | ------ | ---- | ---------- | -------- | ------------ | ---- | ---- | -------------------- | ---------------- | -------- |
 | 2026-12-07 | 89be477e | 基线-第1次 | Apple M5 / macOS 26.5.1 | h264 | 1920x1080@60 | 180 秒 | 10709 | 5.30 / 7.83 | 16.72 / 18.18 | 41 |
 | 2026-12-07 | 89be477e | 基线-第2次 | Apple M5 / macOS 26.5.1 | h264 | 1920x1080@60 | 180 秒 | 10725 | 5.23 / 8.58 | 16.75 / 18.77 | 15 |
+| 2026-12-07 | 2bb8d88e | M6-鼠标1000Hz-30秒(调用耗时 p50 0.25 / p95 1.13 ms，发送 30000 / 接收 30000) | Apple M5 / macOS 26.5.1 | - | - | 30 秒 | - | - | - | - |
