@@ -28,3 +28,6 @@ cat /tmp/desklink_input.txt
 - `DESKLINK_INPUT`：`sent_events` 与 `received_events` 为发送与监听到的事件数；`sent_signed_dx` 与 `received_signed_dx` 为带符号水平位移总和；`sent_abs_dx` 与 `received_abs_dx` 为位移绝对值总和。
 
 发送的位移序列为 3、-1、2、-3、1、-2 循环，带符号总和每 6 次归零，光标基本停在原位；绝对值总和用于避免带符号相互抵消后漏判。运行期间物理鼠标不要移动，否则会被计入接收事件。
+
+## 判定
+用例断言 `received_events >= sent_events` 且 `received_abs_dx >= sent_abs_dx`，任一不满足即 FAIL；接收值大于发送值只在物理鼠标被移动时出现，不判失败。带符号总和只输出不断言。

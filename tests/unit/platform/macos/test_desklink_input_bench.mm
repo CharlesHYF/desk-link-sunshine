@@ -256,6 +256,9 @@ TEST(DeskLinkInputBench, MouseMove) {
   );
   emit_line(line);
 
+  const auto received_absolute_delta_x = counters.absolute_delta_x.load();
   EXPECT_GT(sent_count, 0u);
+  EXPECT_GE(received_count, sent_count) << "监听到的 mouseMoved 事件数少于发送数，存在丢事件";
+  EXPECT_GE(received_absolute_delta_x, sent_absolute_delta_x) << "监听到的位移绝对值总和少于发送值，存在位移丢失";
 }
 #endif
