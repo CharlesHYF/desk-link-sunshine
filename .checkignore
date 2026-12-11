@@ -5,3 +5,7 @@ tools/macos-privacy-spike/
 # 上游文件，保持上游风格以便合并上游版本
 src/config.cpp
 src_assets/common/assets/web/configs/tabs/encoders/VideotoolboxEncoder.vue
+src/confighttp.cpp
+src/nvhttp.cpp
+src/nvhttp.h
+tests/unit/test_confighttp.cpp
