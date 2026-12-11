@@ -2,7 +2,7 @@
 """
 独立验证证据校验脚本 check_verification.py 的单元测试，覆盖通过路径与各失败分支
 创建日期：2026-12-07
-修改日期：2026-12-07
+修改日期：2026-12-11
 """
 
 import importlib.util
@@ -14,6 +14,9 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
+
+from test_git_env_isolation import build_isolated_git_env
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT_PATH = REPO_ROOT / ".github" / "scripts" / "check_verification.py"
@@ -136,17 +139,19 @@ class CheckCommonTest(unittest.TestCase):
 
 class GitRepoTestCase(unittest.TestCase):
     """
-    在临时 git 仓库里运行的测试基类，setUp 切换工作目录，tearDown 恢复并清理
+    在临时 git 仓库里运行的测试基类，setUp 切换工作目录并剔除仓库定位变量，tearDown 恢复并清理
     """
 
     def setUp(self) -> None:
         self.original_dir = os.getcwd()
         self.repo_holder = tempfile.TemporaryDirectory()
         self.repo_dir = self.repo_holder.name
-        self.saved_env: dict[str, str | None] = {}
-        for key, value in GIT_IDENTITY_ENV.items():
-            self.saved_env[key] = os.environ.get(key)
-            os.environ[key] = value
+        # 被测脚本在进程内调用 git 并继承 os.environ，钩子导出的 GIT_DIR 会让它改写真实仓库
+        isolated_env = build_isolated_git_env(os.environ)
+        isolated_env.update(GIT_IDENTITY_ENV)
+        environ_patch = mock.patch.dict(os.environ, isolated_env, clear=True)
+        environ_patch.start()
+        self.addCleanup(environ_patch.stop)
         os.chdir(self.repo_dir)
         self.run_git("init", "-q", "-b", "master")
         self.run_git("config", "commit.gpgsign", "false")
@@ -154,15 +159,11 @@ class GitRepoTestCase(unittest.TestCase):
 
     def tearDown(self) -> None:
         os.chdir(self.original_dir)
-        for key, saved in self.saved_env.items():
-            if saved is None:
-                os.environ.pop(key, None)
-            else:
-                os.environ[key] = saved
         self.repo_holder.cleanup()
 
     def run_git(self, *args: str) -> str:
-        return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout.strip()
+        env = build_isolated_git_env(os.environ)
+        return subprocess.run(["git", *args], cwd=self.repo_dir, env=env, capture_output=True, text=True, check=True).stdout.strip()
 
     def commit_file(self, name: str, content: str) -> str:
         Path(self.repo_dir, name).write_text(content, encoding="utf-8")
