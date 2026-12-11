@@ -12,18 +12,22 @@
 
 // standard includes
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <future>
 #include <iostream>
 #include <string_view>
 #include <thread>
 #include <utility>
 
 // lib includes
+#include <Simple-Web-Server/client_http.hpp>
 #include <Simple-Web-Server/client_https.hpp>
 #include <Simple-Web-Server/crypto.hpp>
+#include <Simple-Web-Server/server_http.hpp>
 #include <Simple-Web-Server/server_https.hpp>
 
 // local includes
@@ -342,7 +346,9 @@ protected:
     server->resource["^/permissions-test$"]["POST"] = confighttp::requestPermission;
     server->resource["^/pairing-test$"]["DELETE"] = confighttp::cancelPairing;
     server->resource["^/pairing-test$"]["GET"] = confighttp::getPendingPairings;
-    server->resource["^/pairing-test$"]["POST"] = confighttp::savePin;
+    server->resource["^/pairing-test$"]["POST"] = [this](const confighttp::resp_https_t &response, const confighttp::req_https_t &request) {
+      confighttp::savePin(server->io_service, response, request);
+    };
     server->resource["^/portal-token-reset-test$"]["POST"] = confighttp::resetPortalToken;
     server->resource["^/api/apps$"]["POST"] = confighttp::saveApp;
     server->default_resource["GET"] = confighttp::getFallbackPage;
@@ -751,6 +757,277 @@ TEST_F(ConfigHttpTest, PairingRestApiReportsIncompleteHandshakeAsFailure) {
   ASSERT_EQ(response->status_code, "200 OK");
   EXPECT_FALSE(nlohmann::json::parse(response->content.string()).at("status").get<bool>());
   EXPECT_TRUE(nvhttp::get_pending_pairings().empty());
+}
+
+/**
+ * @brief Fixture that parks a real Moonlight getservercert request so POST /api/pin waits for the handshake.
+ */
+class ConfigHttpPinApprovalTest: public ConfigHttpTest {  // NOSONAR(cpp:S3656): protected members are intentional for test fixture subclassing
+protected:
+  static constexpr auto PROMPT_RESPONSE_LIMIT = std::chrono::milliseconds {500};
+
+  std::unique_ptr<SimpleWeb::Server<SimpleWeb::HTTP>> pairing_server;
+  std::unique_ptr<SimpleWeb::Client<SimpleWeb::HTTP>> pairing_client;
+  std::jthread pairing_server_thread;
+  std::atomic<unsigned short> pairing_port {0};
+  std::chrono::milliseconds saved_ping_timeout {};
+  bool saved_pin_stdin = false;
+  std::future<std::string> moonlight_response;
+  std::jthread moonlight_thread;
+
+  void SetUp() override {
+    ConfigHttpTest::SetUp();
+    saved_ping_timeout = config::stream.ping_timeout;
+    saved_pin_stdin = config::sunshine.flags[config::flag::PIN_STDIN];
+    config::sunshine.flags[config::flag::PIN_STDIN] = false;
+    config::stream.ping_timeout = std::chrono::seconds {3};
+
+    pairing_server = std::make_unique<SimpleWeb::Server<SimpleWeb::HTTP>>();
+    pairing_server->config.port = 0;
+    pairing_server->config.reuse_address = true;
+    pairing_server->config.timeout_request = 5;
+    pairing_server->config.timeout_content = 5;
+    pairing_server->resource["^/pair$"]["GET"] = nvhttp::test_support::pair_http;
+    pairing_server_thread = std::jthread([this]() {
+      pairing_server->start([this](const unsigned short assigned_port) {
+        pairing_port = assigned_port;
+      });
+    });
+    for (int attempt = 0; attempt < 100 && pairing_port == 0; ++attempt) {
+      std::this_thread::sleep_for(std::chrono::milliseconds {10});
+    }
+    ASSERT_NE(pairing_port, 0) << "Pairing test server failed to start";
+    pairing_client = std::make_unique<SimpleWeb::Client<SimpleWeb::HTTP>>(std::format("localhost:{}", pairing_port.load()));
+    pairing_client->config.timeout = 5;
+  }
+
+  void TearDown() override {
+    nvhttp::expire_pair_sessions(std::chrono::steady_clock::time_point::max());
+    if (moonlight_thread.joinable()) {
+      moonlight_thread.join();
+    }
+    if (pairing_server) {
+      pairing_server->stop();
+    }
+    if (pairing_server_thread.joinable()) {
+      pairing_server_thread.join();
+    }
+    pairing_client.reset();
+    pairing_server.reset();
+    config::stream.ping_timeout = saved_ping_timeout;
+    config::sunshine.flags[config::flag::PIN_STDIN] = saved_pin_stdin;
+    ConfigHttpTest::TearDown();
+  }
+
+  /**
+   * @brief Build same-origin management headers that pass authentication without a CSRF token request.
+   *
+   * @return Authorization and JSON content-type headers.
+   */
+  static SimpleWeb::CaseInsensitiveMultimap management_headers() {
+    SimpleWeb::CaseInsensitiveMultimap headers;
+    headers.emplace("Authorization", create_auth_header("testuser", "testpass"));
+    headers.emplace("Content-Type", "application/json");
+    return headers;
+  }
+
+  /**
+   * @brief Send a Moonlight getservercert request in the background and wait until it is pending approval.
+   *
+   * @return Pairing identifier shown to the operator, or an empty string on timeout.
+   */
+  std::string park_moonlight_request() {
+    std::packaged_task<std::string()> request_task {[this]() {
+      const auto target = std::format(
+        "/pair?uniqueid=pin-approval-client&phrase=getservercert&clientcert={}&salt=ff5dc6eda99339a8a0793e216c4257c4&devicename=TestClient",
+        util::hex_vec(TEST_PUBLIC_CERT, true)
+      );
+      return pairing_client->request("GET", target)->content.string();
+    }};
+    moonlight_response = request_task.get_future();
+    moonlight_thread = std::jthread {std::move(request_task)};
+    for (int attempt = 0; attempt < 100; ++attempt) {
+      if (const auto pending = nvhttp::get_pending_pairings(); !pending.empty()) {
+        return pending.front().id;
+      }
+      std::this_thread::sleep_for(std::chrono::milliseconds {10});
+    }
+    return {};
+  }
+
+  /**
+   * @brief Submit the PIN through POST /api/pin on a dedicated client in the background.
+   *
+   * @param pairing_id Pairing identifier to approve.
+   * @return Future holding the HTTP status line and JSON body.
+   */
+  std::future<std::pair<std::string, std::string>> submit_pin_in_background(const std::string &pairing_id) {
+    auto headers = management_headers();
+    auto body = nlohmann::json {
+      {"pairing_id", pairing_id},
+      {"pin", "5338"},
+      {"name", "Approved client"},
+    }
+                  .dump();
+    return std::async(std::launch::async, [this, headers = std::move(headers), body = std::move(body)]() {
+      SimpleWeb::Client<SimpleWeb::HTTPS> pin_client(std::format("localhost:{}", port), false);
+      pin_client.config.timeout = 10;
+      try {
+        const auto response = pin_client.request("POST", "/pairing-test", body, headers);
+        return std::pair {response->status_code, response->content.string()};
+      } catch (const std::exception &error) {
+        return std::pair {std::string {"error"}, std::string {error.what()}};
+      }
+    });
+  }
+
+  /**
+   * @brief Wait until the parked Moonlight request has received the server certificate.
+   *
+   * @return `true` when Moonlight received a 200 response.
+   */
+  bool wait_for_certificate_phase() {
+    if (moonlight_response.wait_for(std::chrono::seconds {5}) != std::future_status::ready) {
+      return false;
+    }
+    return moonlight_response.get().contains(R"(status_code="200")");
+  }
+
+  /**
+   * @brief Wait until every POST /api/pin wait object has been released.
+   *
+   * @return `true` when no wait remains within one second.
+   */
+  static bool wait_for_released_pin_approvals() {
+    for (int attempt = 0; attempt < 100; ++attempt) {
+      if (confighttp::get_pin_approval_wait_count_for_testing() == 0) {
+        return true;
+      }
+      std::this_thread::sleep_for(std::chrono::milliseconds {10});
+    }
+    return false;
+  }
+
+  /**
+   * @brief Read the JSON status of a finished PIN submission.
+   *
+   * @param pin_response Future returned by `submit_pin_in_background`.
+   * @return The `status` field of the response body.
+   */
+  static bool read_pin_status(std::future<std::pair<std::string, std::string>> &pin_response) {
+    EXPECT_EQ(pin_response.wait_for(std::chrono::seconds {5}), std::future_status::ready);
+    const auto [status, body] = pin_response.get();
+    EXPECT_EQ(status, "200 OK") << body;
+    return nlohmann::json::parse(body).at("status").get<bool>();
+  }
+
+  /**
+   * @brief Measure one authenticated management request on a separate connection.
+   *
+   * @param method HTTP method.
+   * @param body Request body.
+   * @return Elapsed time, or a large value when the request failed.
+   */
+  std::chrono::milliseconds measure_management_request(const std::string &method, const std::string &body) {
+    const auto headers = management_headers();
+    SimpleWeb::Client<SimpleWeb::HTTPS> probe_client(std::format("localhost:{}", port), false);
+    probe_client.config.timeout = 10;
+    const auto started_at = std::chrono::steady_clock::now();
+    try {
+      const auto response = probe_client.request(method, "/pairing-test", body, headers);
+      EXPECT_EQ(response->status_code, "200 OK");
+    } catch (const std::exception &error) {
+      ADD_FAILURE() << "Management request failed: " << error.what();
+      return std::chrono::hours {1};
+    }
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started_at);
+  }
+};
+
+/**
+ * @brief A PIN waiting for the Moonlight handshake must not delay other management requests.
+ */
+TEST_F(ConfigHttpPinApprovalTest, PendingPinApprovalDoesNotBlockConcurrentRequests) {
+  const auto pairing_id = park_moonlight_request();
+  ASSERT_FALSE(pairing_id.empty());
+  auto pin_response = submit_pin_in_background(pairing_id);
+  ASSERT_TRUE(wait_for_certificate_phase());
+
+  EXPECT_LT(measure_management_request("GET", ""), PROMPT_RESPONSE_LIMIT);
+  EXPECT_LT(measure_management_request("DELETE", nlohmann::json {{"pairing_id", pairing_id}}.dump()), PROMPT_RESPONSE_LIMIT);
+
+  EXPECT_TRUE(nvhttp::test_support::complete_pairing(pairing_id, true));
+  EXPECT_TRUE(read_pin_status(pin_response));
+  EXPECT_TRUE(wait_for_released_pin_approvals());
+}
+
+/**
+ * @brief A handshake failure reported by the pairing protocol returns `false` and releases the wait.
+ */
+TEST_F(ConfigHttpPinApprovalTest, FailedHandshakeReturnsFalse) {
+  const auto pairing_id = park_moonlight_request();
+  ASSERT_FALSE(pairing_id.empty());
+  auto pin_response = submit_pin_in_background(pairing_id);
+  ASSERT_TRUE(wait_for_certificate_phase());
+
+  EXPECT_TRUE(nvhttp::test_support::complete_pairing(pairing_id, false));
+  EXPECT_FALSE(read_pin_status(pin_response));
+  EXPECT_TRUE(wait_for_released_pin_approvals());
+}
+
+/**
+ * @brief Removing the pairing session through expiry or cancellation returns `false` immediately.
+ */
+TEST_F(ConfigHttpPinApprovalTest, RemovedSessionReturnsFalse) {
+  const auto pairing_id = park_moonlight_request();
+  ASSERT_FALSE(pairing_id.empty());
+  auto pin_response = submit_pin_in_background(pairing_id);
+  ASSERT_TRUE(wait_for_certificate_phase());
+
+  const auto started_at = std::chrono::steady_clock::now();
+  nvhttp::expire_pair_sessions(std::chrono::steady_clock::time_point::max());
+  EXPECT_FALSE(read_pin_status(pin_response));
+  EXPECT_LT(std::chrono::steady_clock::now() - started_at, PROMPT_RESPONSE_LIMIT);
+  EXPECT_TRUE(wait_for_released_pin_approvals());
+}
+
+/**
+ * @brief A handshake that misses `ping_timeout` returns `false`, removes the session, and does not block the server.
+ */
+TEST_F(ConfigHttpPinApprovalTest, HandshakeDeadlineReturnsFalse) {
+  config::stream.ping_timeout = std::chrono::milliseconds {800};
+  const auto pairing_id = park_moonlight_request();
+  ASSERT_FALSE(pairing_id.empty());
+  auto pin_response = submit_pin_in_background(pairing_id);
+  ASSERT_TRUE(wait_for_certificate_phase());
+
+  EXPECT_LT(measure_management_request("GET", ""), PROMPT_RESPONSE_LIMIT);
+  EXPECT_FALSE(read_pin_status(pin_response));
+  EXPECT_FALSE(nvhttp::test_support::complete_pairing(pairing_id, true));
+  EXPECT_TRUE(wait_for_released_pin_approvals());
+}
+
+/**
+ * @brief Stopping the server while a PIN waits releases the wait, and a later handshake result is ignored safely.
+ */
+TEST_F(ConfigHttpPinApprovalTest, ServerStopReleasesPendingWait) {
+  const auto pairing_id = park_moonlight_request();
+  ASSERT_FALSE(pairing_id.empty());
+  auto pin_response = submit_pin_in_background(pairing_id);
+  ASSERT_TRUE(wait_for_certificate_phase());
+  for (int attempt = 0; attempt < 100 && confighttp::get_pin_approval_wait_count_for_testing() == 0; ++attempt) {
+    std::this_thread::sleep_for(std::chrono::milliseconds {10});
+  }
+  ASSERT_EQ(confighttp::get_pin_approval_wait_count_for_testing(), 1);
+
+  server->stop();
+  server_thread.join();
+  server.reset();
+  EXPECT_EQ(confighttp::get_pin_approval_wait_count_for_testing(), 0);
+  EXPECT_EQ(pin_response.wait_for(std::chrono::seconds {5}), std::future_status::ready);
+
+  EXPECT_TRUE(nvhttp::test_support::complete_pairing(pairing_id, true));
+  EXPECT_EQ(confighttp::get_pin_approval_wait_count_for_testing(), 0);
 }
 
 TEST_F(ConfigHttpTest, PortalTokenResetHandlesSavedTokenForCurrentPlatform) {

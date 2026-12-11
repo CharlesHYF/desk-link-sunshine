@@ -10,6 +10,7 @@
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -127,6 +128,15 @@ namespace nvhttp {
     std::condition_variable condition;  ///< Wakes the REST request when pairing finishes.
     std::mutex mutex;  ///< Protects the completion result.
     std::optional<bool> result;  ///< Final pairing result, or no value while the handshake is pending.
+    std::function<void(bool)> result_callback;  ///< Invoked once with the final result; must not block or take pairing locks.
+  };
+
+  /**
+   * @brief Handshake wait created after a PIN was accepted and the server certificate was sent to Moonlight.
+   */
+  struct pin_submission_t {
+    std::shared_ptr<pairing_completion_t> completion;  ///< Completion that receives the final handshake result.
+    std::chrono::steady_clock::time_point deadline;  ///< Time after which the handshake is treated as failed.
   };
 
   /**
@@ -336,6 +346,30 @@ namespace nvhttp {
    * @examples_end
    */
   bool pin(std::string_view pairing_id, const std::string &pin, std::string name);
+
+  /**
+   * @brief Apply the user supplied PIN and send the server certificate to Moonlight without waiting for the handshake.
+   * @param pairing_id Unguessable identifier of the pairing request to approve.
+   * @param pin The user supplied pin.
+   * @param name The user supplied name.
+   * @return The handshake wait, or no value when the request is invalid, missing, or failed immediately.
+   * @note The deadline uses the configured `ping_timeout` and never exceeds the pairing session deadline.
+   */
+  std::optional<pin_submission_t> submit_pin(std::string_view pairing_id, const std::string &pin, std::string name);
+
+  /**
+   * @brief Register a callback for the final handshake result.
+   * @param completion Completion returned by `submit_pin`.
+   * @param callback Called once with the result, immediately when it is already known. Must not block or take pairing locks.
+   */
+  void register_pairing_result_callback(const std::shared_ptr<pairing_completion_t> &completion, std::function<void(bool)> callback);
+
+  /**
+   * @brief Fail a PIN submission whose handshake deadline passed and remove its pairing session.
+   * @param pairing_id Identifier passed to `submit_pin`.
+   * @param completion Completion returned by `submit_pin`.
+   */
+  void expire_pin_submission(std::string_view pairing_id, const std::shared_ptr<pairing_completion_t> &completion);
 
   /**
    * @brief Remove single client.

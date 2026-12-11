@@ -5,6 +5,7 @@
 #pragma once
 
 // standard includes
+#include <cstddef>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -109,12 +110,13 @@ namespace confighttp {
   void cancelPairing(const resp_https_t &response, const req_https_t &request);
 
   /**
-   * @brief Apply a PIN to an explicitly selected pairing request.
+   * @brief Apply a PIN to an explicitly selected pairing request and respond when the handshake finishes.
    *
+   * @param server_io_context Event loop of the server that owns the response; runs the deadline timer.
    * @param response HTTP response object to populate.
    * @param request HTTP request data from the client.
    */
-  void savePin(const resp_https_t &response, const req_https_t &request);
+  void savePin(const std::weak_ptr<SimpleWeb::io_context> &server_io_context, const resp_https_t &response, const req_https_t &request);
 
   /**
    * @brief Check whether a detected driver version identifies a development build.
@@ -247,6 +249,13 @@ namespace confighttp {
    * @param value Mutable sensitive string to overwrite and clear.
    */
   void clear_sensitive_string_for_testing(std::string &value);
+
+  /**
+   * @brief Count POST /api/pin responses still waiting for a Moonlight handshake.
+   *
+   * @return Number of live PIN approval waits.
+   */
+  std::size_t get_pin_approval_wait_count_for_testing();
 #endif
 
   // Browse helper functions (also exposed for unit testing)
