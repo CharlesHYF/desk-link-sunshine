@@ -575,20 +575,36 @@ namespace nvhttp {
   }
 
   /**
+   * @brief Publish the final result of a pairing handshake and run the registered result callback once.
+   *
+   * @param completion Completion whose waiter should be notified.
+   * @param success Whether the client completed the authenticated handshake.
+   */
+  void complete_pairing(const std::shared_ptr<pairing_completion_t> &completion, const bool success) {
+    std::function<void(bool)> result_callback;
+    {
+      std::lock_guard lock {completion->mutex};
+      if (completion->result.has_value()) {
+        return;
+      }
+      completion->result = success;
+      result_callback = std::move(completion->result_callback);
+      completion->result_callback = nullptr;
+    }
+    completion->condition.notify_all();
+    if (result_callback) {
+      result_callback(success);
+    }
+  }
+
+  /**
    * @brief Publish the final result of a pairing handshake.
    *
    * @param sess Pairing session whose waiter should be notified.
    * @param success Whether the client completed the authenticated handshake.
    */
   void complete_pairing(pair_session_t &sess, const bool success) {
-    {
-      std::lock_guard lock {sess.completion->mutex};
-      if (sess.completion->result.has_value()) {
-        return;
-      }
-      sess.completion->result = success;
-    }
-    sess.completion->condition.notify_all();
+    complete_pairing(sess.completion, success);
   }
 
   /**
@@ -1149,58 +1165,86 @@ namespace nvhttp {
     }
   }
 
-  bool pin(const std::string_view pairing_id, const std::string &pin, std::string name) {
+  std::optional<pin_submission_t> submit_pin(const std::string_view pairing_id, const std::string &pin, std::string name) {
     if (!is_valid_pairing_id(pairing_id) || !is_valid_pairing_pin(pin) || !is_valid_pairing_name(name)) {
+      return std::nullopt;
+    }
+
+    std::scoped_lock lock {map_id_sess_mutex()};
+    const auto now = std::chrono::steady_clock::now();
+    expire_pair_sessions_unlocked(now);
+    const auto sess_it = std::ranges::find_if(map_id_sess, [&](const auto &entry) {
+      return entry.second.last_phase == PAIR_PHASE::NONE && entry.second.async_insert_pin.id == pairing_id;
+    });
+    if (sess_it == map_id_sess.end()) {
+      return std::nullopt;
+    }
+
+    auto &sess = sess_it->second;
+    pt::ptree tree;
+    getservercert(sess, tree, pin);
+    if (!sess.failed) {
+      sess.client.name = std::move(name);
+    }
+
+    if (!write_pairing_response(sess, tree) || sess.failed) {
+      complete_pairing(sess, false);
+      map_id_sess.erase(sess_it);
+      return std::nullopt;
+    }
+
+    return pin_submission_t {
+      .completion = sess.completion,
+      .deadline = std::min(sess.async_insert_pin.expires_at, now + config::stream.ping_timeout),
+    };
+  }
+
+  void register_pairing_result_callback(const std::shared_ptr<pairing_completion_t> &completion, std::function<void(bool)> callback) {
+    std::optional<bool> result;
+    {
+      std::lock_guard lock {completion->mutex};
+      if (completion->result.has_value()) {
+        result = completion->result;
+      } else {
+        completion->result_callback = std::move(callback);
+      }
+    }
+    if (result.has_value()) {
+      callback(*result);
+    }
+  }
+
+  void expire_pin_submission(const std::string_view pairing_id, const std::shared_ptr<pairing_completion_t> &completion) {
+    {
+      std::scoped_lock lock {map_id_sess_mutex()};
+      if (const auto sess_it = std::ranges::find_if(map_id_sess, [&](const auto &entry) {
+            return entry.second.async_insert_pin.id == pairing_id && entry.second.completion == completion;
+          });
+          sess_it != map_id_sess.end()) {
+        complete_pairing(sess_it->second, false);
+        map_id_sess.erase(sess_it);
+      }
+    }
+    complete_pairing(completion, false);
+  }
+
+  bool pin(const std::string_view pairing_id, const std::string &pin, std::string name) {
+    const auto submission = submit_pin(pairing_id, pin, std::move(name));
+    if (!submission.has_value()) {
       return false;
     }
 
-    std::shared_ptr<pairing_completion_t> completion;
-    auto completion_deadline = std::chrono::steady_clock::time_point::min();
     {
-      std::scoped_lock lock {map_id_sess_mutex()};
-      const auto now = std::chrono::steady_clock::now();
-      expire_pair_sessions_unlocked(now);
-      const auto sess_it = std::ranges::find_if(map_id_sess, [&](const auto &entry) {
-        return entry.second.last_phase == PAIR_PHASE::NONE && entry.second.async_insert_pin.id == pairing_id;
-      });
-      if (sess_it == map_id_sess.end()) {
-        return false;
-      }
-
-      auto &sess = sess_it->second;
-      pt::ptree tree;
-      getservercert(sess, tree, pin);
-      if (!sess.failed) {
-        sess.client.name = std::move(name);
-      }
-
-      if (!write_pairing_response(sess, tree) || sess.failed) {
-        complete_pairing(sess, false);
-        map_id_sess.erase(sess_it);
-        return false;
-      }
-
-      completion = sess.completion;
-      completion_deadline = std::min(sess.async_insert_pin.expires_at, now + config::stream.ping_timeout);
-    }
-
-    {
+      const auto &completion = submission->completion;
       std::unique_lock lock {completion->mutex};
-      if (completion->condition.wait_until(lock, completion_deadline, [&completion]() {
+      if (completion->condition.wait_until(lock, submission->deadline, [&completion]() {
             return completion->result.has_value();
           })) {
         return *completion->result;
       }
     }
 
-    std::scoped_lock lock {map_id_sess_mutex()};
-    if (const auto sess_it = std::ranges::find_if(map_id_sess, [&](const auto &entry) {
-          return entry.second.async_insert_pin.id == pairing_id && entry.second.completion == completion;
-        });
-        sess_it != map_id_sess.end()) {
-      complete_pairing(sess_it->second, false);
-      map_id_sess.erase(sess_it);
-    }
+    expire_pin_submission(pairing_id, submission->completion);
     return false;
   }
 
