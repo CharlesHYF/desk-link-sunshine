@@ -250,7 +250,9 @@ make check       # 仅跑测试：Vitest + macOS 原生构建(cmake-build-ci/) +
 - 准备回馈上游的改动按上游约定编写(第 10.4 节)，与只属于本分支的改动分开提交。
 
 ### 10.3 构建与测试
-- 只支持 macOS：Windows、Linux、FreeBSD 构建不在本分支 CI 范围内。
+- 交付闸门只覆盖 macOS：`make ci-local`、`make verify` 与 `verify.yml` 只在 macOS 上构建与测试；Linux、FreeBSD 构建不在本分支范围内。
+- Windows 只产出 DeskLink 内置组件：`build-windows.yml` 在 windows-2022 上用 MSYS2 UCRT64 构建 x64 lite 便携目录(根目录 `sunshine.exe`，`tools/sunshinesvc.exe`)，上传为 artifact `desk-link-sunshine-windows-amd64-lite`，不跑单元测试，不属于 `ci` 检查，做法见 `docs/modules/windows-build.md`。
+- 交付标记：构建产出 `desklink-sunshine.json`(Windows 在 `sunshine.exe` 同级，macOS 在 `Sunshine.app/Contents/Resources/`)，记录来源、完整提交哈希与已带上的功能；功能列表集中维护在 `cmake/packaging/desklink_marker.cmake` 的 `DESKLINK_SUNSHINE_FEATURES`。
 - Homebrew 依赖：`boost ccache cmake icu4c@78 miniupnpc ninja openssl@4 opus pkgconf qtbase qtsvg`；Node.js 24 与 npm。
 - `scripts/test.sh`(即 `make check`)：先跑 Web 界面 Vitest(`npm test`)，再按上游 `ci-macos.yml` 的参数用 Ninja 配置并构建到 `cmake-build-ci/`(`BUILD_DOCS=OFF`、`BUILD_TESTS=ON`、`BUILD_WERROR=ON`、Release，装了 ccache 时自动启用)，最后运行 `cmake-build-ci/tests/test_sunshine`。
 - 本机首次全量配置与构建约 5 分钟(10 核 Apple Silicon，含下载上游预编译 FFmpeg)，之后靠 Ninja 增量构建与 ccache 缩短。
@@ -267,7 +269,7 @@ make check       # 仅跑测试：Vitest + macOS 原生构建(cmake-build-ci/) +
 ### 10.5 CI 与合并条件
 - CI：需要，只在 macOS 上构建与测试(确认日期：2026-12-05)。`verify.yml` 的规范校验与提交信息扫描跑在 ubuntu-latest，构建与单元测试跑在 macos-15，汇总 job 名为 `ci`；独立验证 workflow 的检查名为 `independent-verification`。
 - CI 各 job 与 `make ci-local` 调用同一个 `scripts/ci-local.sh` 的对应步骤：规范校验只查相对已合入上游提交(`git merge-base HEAD upstream/master`)的改动，提交信息扫描排除目标分支与上游已有的提交。
-- 允许存在的 workflow：`verify.yml`、`independent-verification.yml`、`ci-macos.yml`。`ci-macos.yml` 是上游文件，只有 `workflow_call` 触发且没有调用方，不会运行；保留它是因为 `tests/CMakeLists.txt` 与 `tests/integration/test_boost_version_consistency.cpp` 读取它。
+- 允许存在的 workflow：`verify.yml`、`independent-verification.yml`、`ci-macos.yml`、`build-windows.yml`。`build-windows.yml` 是本分支新增的 Windows 组件构建，推送 `master`、`feature/**`、`agents/**` 或手动触发时运行。`ci-macos.yml` 是上游文件，只有 `workflow_call` 触发且没有调用方，不会运行；保留它是因为 `tests/CMakeLists.txt` 与 `tests/integration/test_boost_version_consistency.cpp` 读取它。
 - 已删除的上游 workflow(26 个)：`_codeql.yml`、`_common-lint.yml`、`_release-notifier.yml`、`_top-issues.yml`、`_update-changelog.yml`、`_update-docs.yml`、`_update-flathub-repo.yml`、`_update-homebrew-repo.yml`、`_update-pacman-repo.yml`、`_update-winget-repo.yml`、`ci-alpine.yml`、`ci-archlinux.yml`、`ci-cloudsmith.yml`、`ci-copr.yml`、`ci-flatpak.yml`、`ci-freebsd.yml`、`ci-homebrew.yml`、`ci-linux.yml`、`ci-powershell.yml`、`ci-release.yml`、`ci-web.yml`、`ci-windows.yml`、`ci.yml`、`localize.yml`、`publish-artifacts.yml`、`publish-screenshots.yml`。
 - Ruleset：仓库是公开仓库，可以使用 ruleset。GitHub Actions 在本 fork 上目前处于禁用状态；启用 Actions 与配置 `master` 的 ruleset(`tools/team/setup_github.sh CharlesHYF/desk-link-sunshine --apply`，required checks 为 `ci` 与 `independent-verification`)由项目负责人审核后执行。未配置前 AI 只发起 PR，不合并 `master`。
 
