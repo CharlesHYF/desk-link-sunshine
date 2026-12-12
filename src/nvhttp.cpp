@@ -1982,6 +1982,18 @@ namespace nvhttp {
       return true;
     }
 
+    std::weak_ptr<pairing_completion_t> get_pairing_completion(const std::string_view pairing_id) {
+      std::scoped_lock lock {map_id_sess_mutex()};
+      const auto sess_it = std::ranges::find_if(map_id_sess, [&](const auto &entry) {
+        return entry.second.async_insert_pin.id == pairing_id;
+      });
+      if (sess_it == map_id_sess.end()) {
+        return {};
+      }
+
+      return sess_it->second.completion;
+    }
+
     void reload_client_state() {
       load_state();
     }

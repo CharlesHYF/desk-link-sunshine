@@ -1,12 +1,18 @@
 #!/usr/bin/env bash
 # 校验 scripts/ci-local.sh 的 workflow 清单检查能拦截清单外 workflow 与 ci-macos.yml 的额外触发方式
 # 创建日期：2026-12-07
-# 修改日期：2026-12-07
+# 修改日期：2026-12-11
 
 set -uo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 CI_LOCAL_SCRIPT="${PROJECT_ROOT}/scripts/ci-local.sh"
+
+# 清除 pre-push 钩子导出的 GIT_DIR 等仓库定位变量，沙箱里的 git 只作用于沙箱仓库
+while IFS= read -r git_env_name; do
+	unset "${git_env_name}"
+done < <(git rev-parse --local-env-vars)
+unset GIT_NAMESPACE GIT_CEILING_DIRECTORIES GIT_DISCOVERY_ACROSS_FILESYSTEM GIT_QUARANTINE_PATH
 
 SANDBOX_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/workflow-inventory.XXXXXX")"
 trap 'rm -rf -- "${SANDBOX_ROOT}"' EXIT
