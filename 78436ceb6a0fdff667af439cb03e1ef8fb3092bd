@@ -25,16 +25,16 @@
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "6354a57c61714a86d2bf9f69ccb83e668472716b0f525d8244e45f37fb5b44b4",
-   "output_tail": "..\n----------------------------------------------------------------------\nRan 2 tests in 1.455s\n\nOK"
+   "output_sha256": "55d8f817c3e7c60308458c395a4644be7689675293a4a7588dbf2036af8d2080",
+   "output_tail": "..\n----------------------------------------------------------------------\nRan 2 tests in 1.483s\n\nOK"
   },
   {
    "cmd": "env -u GIT_DIR -u GIT_WORK_TREE PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/scripts -p 'test_check_verification.py'",
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "14c594eb5660f0f8a0006c067ad2883a9530d5086b72094679517a63f895945d",
-   "output_tail": "[NG] f7e27173: 缺少 PR 级独立验证证据\n[OK] task-pr\n[OK] 合并条件满足\n.....................\n----------------------------------------------------------------------\nRan 21 tests in 1.030s\n\nOK"
+   "output_sha256": "160b376ff43bbe326163a78717b847a469a69eb5cc6ef155112c062d5bf1cc42",
+   "output_tail": "[NG] 3d267239: 缺少 PR 级独立验证证据\n[OK] task-pr\n[OK] 合并条件满足\n.....................\n----------------------------------------------------------------------\nRan 21 tests in 1.085s\n\nOK"
   },
   {
    "cmd": "env -u GIT_DIR -u GIT_WORK_TREE bash tests/scripts/test_workflow_inventory.sh",
@@ -62,5 +62,5 @@
   }
  ],
  "summary": "修复正确：测试剔除了 git rev-parse --local-env-vars 列出的全部仓库定位变量及额外几项，回归测试用 GIT_DIR 指向对照 worktree 并断言引用、提交、config、HEAD 均不变。三个相关测试在检出根目录实跑全部通过，检出保持干净。",
- "created_at": "2026-12-12T08:21:24Z"
+ "created_at": "2026-12-12T08:23:42Z"
 }
