@@ -1,0 +1,66 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/git-env-isolation",
+ "verified_sha": "78436ceb6a0fdff667af439cb03e1ef8fb3092bd",
+ "base_sha": "89be477e5caeb6724b6ba83e515d7134b36dde9e",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:ab9cc29a433f6167f",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/git-env-isolation:78436ceb6a0f",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "247c0641d9a7eee6fac4927ae6fef1ad40a68805ecfcf2ef6ebb2d8eb5f7f9b4",
+  "output_tail": "\u001b[0;32m[  SKIPPED ] \u001b[mUtfUtilsTest.UtfUtilsNotAvailableOnNonWindows\n\u001b[0;32m[  SKIPPED ] \u001b[mExternalCommands/ExternalCommandTest.RunExternalCommand/Flatpak_installer_preserves_packaged_files\n\u001b[0;32m[  SKIPPED ] \u001b[mExternalCommands/ExternalCommandTest.RunExternalCommand/Flatpak_installer_preserves_literal_shell_syntax\n\u001b[0;32m[  SKIPPED ] \u001b[mExternalCommands/ExternalCommandTest.RunExternalCommand/Flatpak_installer_stops_after_module_configuration_failure\n\u001b[0;32m[  SKIPPED ] \u001b[mExternalCommands/ExternalCommandTest.RunExternalCommand/Flatpak_installer_stops_after_missing_udev_rules\n\u001b[0;32m[  SKIPPED ] \u001b[mExternalCommands/ExternalCommandTest.RunExternalCommand/Flatpak_installer_stops_after_udev_installation_failure\n\u001b[0;32m[  SKIPPED ] \u001b[mExternalCommands/ExternalCommandTest.RunExternalCommand/Flatpak_installer_stops_after_udev_reload_failure\n[OK] 测试执行完毕(Web 界面、校验脚本与 macOS 原生单元测试)。"
+ },
+ "commands": [
+  {
+   "cmd": "env -u GIT_DIR -u GIT_WORK_TREE PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/scripts -p 'test_git_env_isolation.py'",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "6354a57c61714a86d2bf9f69ccb83e668472716b0f525d8244e45f37fb5b44b4",
+   "output_tail": "..\n----------------------------------------------------------------------\nRan 2 tests in 1.455s\n\nOK"
+  },
+  {
+   "cmd": "env -u GIT_DIR -u GIT_WORK_TREE PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/scripts -p 'test_check_verification.py'",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "14c594eb5660f0f8a0006c067ad2883a9530d5086b72094679517a63f895945d",
+   "output_tail": "[NG] f7e27173: 缺少 PR 级独立验证证据\n[OK] task-pr\n[OK] 合并条件满足\n.....................\n----------------------------------------------------------------------\nRan 21 tests in 1.030s\n\nOK"
+  },
+  {
+   "cmd": "env -u GIT_DIR -u GIT_WORK_TREE bash tests/scripts/test_workflow_inventory.sh",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a4c59e3b146eb9b109185cd1ed08464acc340b201bf4de7833f7d918adfc1d58",
+   "output_tail": "[OK] WI-001 合规目录通过检查\n[OK] WI-002 清单外 workflow 被拦截\n[OK] WI-003 ci-macos.yml 额外触发 push 被拦截\n[OK] WI-003 ci-macos.yml 额外触发 pull_request 被拦截\n[OK] WI-003 ci-macos.yml 额外触发 schedule 被拦截\n[OK] WI-003 ci-macos.yml 额外触发 workflow_dispatch 被拦截\n[OK] WI-004 缺少 workflow_call 被拦截\n通过 7 项，失败 0 项。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "tests/scripts/test_git_env_isolation.py",
+   "line": 0,
+   "description": "未实际回退修复来演示回归测试在修复前会失败，只能从逻辑判断。",
+   "evidence": "回归用例在 GIT_DIR 指向对照 worktree 的环境下运行 ReadNoteTest/CheckPrTest 与 test_workflow_inventory.sh，再对比对照仓库快照；文档称修复前 GI-001/GI-002 失败，未独立复现。"
+  },
+  {
+   "severity": "minor",
+   "file": "tests/scripts/test_check_verification.py",
+   "line": 156,
+   "description": "tests/ 与 scripts/ 下创建临时仓库的位置只有两处，均已隔离，未发现遗漏。",
+   "evidence": "grep 'git init' 只命中 test_check_verification.py:156 与 test_workflow_inventory.sh:28。"
+  }
+ ],
+ "summary": "修复正确：测试剔除了 git rev-parse --local-env-vars 列出的全部仓库定位变量及额外几项，回归测试用 GIT_DIR 指向对照 worktree 并断言引用、提交、config、HEAD 均不变。三个相关测试在检出根目录实跑全部通过，检出保持干净。",
+ "created_at": "2026-12-12T08:21:24Z"
+}
