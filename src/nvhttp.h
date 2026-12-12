@@ -492,6 +492,14 @@ namespace nvhttp {
     bool complete_pairing(std::string_view pairing_id, bool success);
 
     /**
+     * @brief Observe the completion of a pairing session without extending its lifetime.
+     *
+     * @param pairing_id Operator approval identifier of the test session.
+     * @return Weak reference to the session completion, or an empty reference when the session is missing.
+     */
+    std::weak_ptr<pairing_completion_t> get_pairing_completion(std::string_view pairing_id);
+
+    /**
      * @brief Reload paired-client authorization state from the configured state file.
      */
     void reload_client_state();
