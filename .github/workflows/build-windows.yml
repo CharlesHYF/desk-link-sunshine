@@ -33,13 +33,14 @@ jobs:
         with:
           submodules: recursive
 
-      # 依赖清单取自上游 ci-windows.yml 的 Windows-AMD64 配置，去掉只用于文档、安装器与覆盖率的包
+      # 依赖清单取自上游 ci-windows.yml 的 Windows-AMD64 配置，去掉只用于文档、安装器与覆盖率的包，补充静态链接 Qt 需要的图像、字体与压缩库，以及代码段对比用的 cmp
       - name: 安装 MSYS2 UCRT64 依赖
         uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c  # v2.34.0
         with:
           msystem: ucrt64
           update: true
           install: >-
+            diffutils
             git
             unzip
             mingw-w64-ucrt-x86_64-boost
@@ -47,6 +48,17 @@ jobs:
             mingw-w64-ucrt-x86_64-cppwinrt
             mingw-w64-ucrt-x86_64-curl-winssl
             mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-brotli
+            mingw-w64-ucrt-x86_64-freetype
+            mingw-w64-ucrt-x86_64-harfbuzz
+            mingw-w64-ucrt-x86_64-libjpeg-turbo
+            mingw-w64-ucrt-x86_64-libpng
+            mingw-w64-ucrt-x86_64-libtiff
+            mingw-w64-ucrt-x86_64-libwebp
+            mingw-w64-ucrt-x86_64-pcre2
+            mingw-w64-ucrt-x86_64-vulkan-headers
+            mingw-w64-ucrt-x86_64-zlib
+            mingw-w64-ucrt-x86_64-zstd
             mingw-w64-ucrt-x86_64-miniupnpc
             mingw-w64-ucrt-x86_64-nlohmann-json
             mingw-w64-ucrt-x86_64-onevpl
