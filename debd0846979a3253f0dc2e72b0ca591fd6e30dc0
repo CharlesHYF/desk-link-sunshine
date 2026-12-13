@@ -1,0 +1,66 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/windows-fork-build",
+ "verified_sha": "debd0846979a3253f0dc2e72b0ca591fd6e30dc0",
+ "base_sha": "f138bfdcbc51560bc42e74e313bf96d832111709",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:a86e49e766bbd6688",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/windows-fork-build:debd0846979a",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "24e176b16d8d02cea0edc87fe8a14818a2826f5e6d8b50374eb639dd91728bcd",
+  "output_tail": "\u001b[0;32m[  SKIPPED ] \u001b[mUtfUtilsTest.UtfUtilsNotAvailableOnNonWindows\n\u001b[0;32m[  SKIPPED ] \u001b[mExternalCommands/ExternalCommandTest.RunExternalCommand/Flatpak_installer_preserves_packaged_files\n\u001b[0;32m[  SKIPPED ] \u001b[mExternalCommands/ExternalCommandTest.RunExternalCommand/Flatpak_installer_preserves_literal_shell_syntax\n\u001b[0;32m[  SKIPPED ] \u001b[mExternalCommands/ExternalCommandTest.RunExternalCommand/Flatpak_installer_stops_after_module_configuration_failure\n\u001b[0;32m[  SKIPPED ] \u001b[mExternalCommands/ExternalCommandTest.RunExternalCommand/Flatpak_installer_stops_after_missing_udev_rules\n\u001b[0;32m[  SKIPPED ] \u001b[mExternalCommands/ExternalCommandTest.RunExternalCommand/Flatpak_installer_stops_after_udev_installation_failure\n\u001b[0;32m[  SKIPPED ] \u001b[mExternalCommands/ExternalCommandTest.RunExternalCommand/Flatpak_installer_stops_after_udev_reload_failure\n[OK] 测试执行完毕(Web 界面、校验脚本与 macOS 原生单元测试)。"
+ },
+ "commands": [
+  {
+   "cmd": "./cmake-build-ci/tests/test_sunshine --gtest_filter='*DeskLinkMarker*'",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c4356b1c57462199c3dbe606244e99d25c520abb5235e6a368a46bfa91b2c59b",
+   "output_tail": "[       OK ] DeskLinkMarkerTest.MarkerMatchesGitHead (9 ms)\n[ RUN      ] DeskLinkMarkerTest.MarkerListsAsyncPinApproval\n[       OK ] DeskLinkMarkerTest.MarkerListsAsyncPinApproval (0 ms)\n[----------] 2 tests from DeskLinkMarkerTest (10 ms total)\n\n[----------] Global test environment tear-down\n[==========] 2 tests from 1 test suite ran. (10 ms total)\n[  PASSED  ] 2 tests."
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed f138bfdcbc51560bc42e74e313bf96d832111709",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  },
+  {
+   "cmd": "git diff f138bfdcbc51560bc42e74e313bf96d832111709 HEAD --stat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "12bb36c530878f8030d08178f9e1c98447d715404efa3bab4f849a5eeec56f62",
+   "output_tail": " cmake/packaging/common.cmake               |   3 +\n cmake/packaging/desklink_marker.cmake      |  57 +++++++\n cmake/scripts/desklink_write_marker.cmake  |  63 ++++++++\n docs/modules/windows-build.md              |  36 +++++\n scripts/ci-local.sh                        |   5 +-\n test_cases/unit/desklink-marker.md         |  11 ++\n tests/integration/test_desklink_marker.cpp | 113 ++++++++++++++\n 9 files changed, 526 insertions(+), 4 deletions(-)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": ".github/workflows/build-windows.yml",
+   "line": 26,
+   "description": "第三方 action 固定到 40 位 sha，未能在线核对与版本注释一致。",
+   "evidence": "gh api 查询返回 404。"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/unit/desklink-marker.md",
+   "line": 0,
+   "description": "git 不可用或哈希非 40 位时 FATAL_ERROR，用例与自动化测试未覆盖。",
+   "evidence": "cmake/scripts/desklink_write_marker.cmake 第 10-34 行。"
+  }
+ ],
+ "summary": "此前的 blocking 项已修复：build-windows.yml 在上传前用 objdump -f 校验 sunshine.exe 和 tools/sunshinesvc.exe 的文件格式必须为 pei-x86-64，不符则构建失败。文档和 DM-004 用例与实现一致，规范校验通过，标记测试通过。",
+ "created_at": "2026-12-13T08:11:09Z"
+}
