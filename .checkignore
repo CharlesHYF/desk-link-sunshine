@@ -9,3 +9,5 @@ src/main.cpp
 src/platform/windows/display_base.cpp
 tests/unit/test_confighttp.cpp
 src_assets/common/assets/web/configs/tabs/encoders/VideotoolboxEncoder.vue
+src/nvhttp.cpp
+src/nvhttp.h
