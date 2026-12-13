@@ -43,6 +43,7 @@ enum _D3DKMT_GPU_PREFERENCE_QUERY_STATE : DWORD {
 
 using D3DKMT_GPU_PREFERENCE_QUERY_STATE = _D3DKMT_GPU_PREFERENCE_QUERY_STATE;  ///< GPU preference query state reported by D3DKMT.
 
+#include "desklink_privacy_overlay.h"
 #include "display.h"
 #include "misc.h"
 #include "src/config.h"
@@ -258,6 +259,12 @@ namespace platf::dxgi {
     SetThreadExecutionState(ES_CONTINUOUS | ES_DISPLAY_REQUIRED);
     auto clear_display_required = util::fail_guard([]() {
       SetThreadExecutionState(ES_CONTINUOUS);
+    });
+
+    // DeskLink: cover the physical displays while capturing; the overlay is excluded from capture.
+    desklink_privacy_show_overlay_if_enabled();
+    auto desklink_privacy_hide_overlay = util::fail_guard([]() {
+      desklink_privacy_schedule_hide_overlay();
     });
 
     sleep_overshoot_logger.reset();

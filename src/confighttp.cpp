@@ -50,6 +50,7 @@
 #include "config.h"
 #include "confighttp.h"
 #include "crypto.h"
+#include "desklink_privacy.h"
 #include "display_device.h"
 #include "file_handler.h"
 #include "globals.h"
@@ -2277,6 +2278,49 @@ namespace confighttp {
   }
 
   /**
+   * @brief Return the privacy mode DeskLink requested for the current session.
+   *
+   * @api_examples{/api/desklink/privacy-mode|:| GET|:| null}
+   */
+  void getDeskLinkPrivacyMode(const resp_https_t &response, const req_https_t &request) {
+    if (!authenticate(response, request)) {
+      return;
+    }
+
+    nlohmann::json output_tree;
+    output_tree["enabled"] = desklink::privacy::is_session_privacy_enabled();
+    send_response(response, output_tree);
+  }
+
+  /**
+   * @brief Set the privacy mode DeskLink requested for the current session; disabling removes the overlay immediately.
+   *
+   * @api_examples{/api/desklink/privacy-mode|:| POST|:| {"enabled":true}}
+   */
+  void setDeskLinkPrivacyMode(const resp_https_t &response, const req_https_t &request) {
+    if (!authenticate(response, request)) {
+      return;
+    }
+    const auto client_id = get_client_id(request);
+    if (!validate_csrf_token(response, request, client_id)) {
+      return;
+    }
+    if (!check_content_type(response, request, "application/json")) {
+      return;
+    }
+
+    const auto is_enabled = desklink::privacy::parse_privacy_mode_request(request->content.string());
+    if (!is_enabled) {
+      bad_request(response, "A boolean enabled field is required");
+      return;
+    }
+
+    BOOST_LOG(info) << "DeskLink session privacy mode set to "sv << (*is_enabled ? "enabled"sv : "disabled"sv);
+    desklink::privacy::set_session_privacy_enabled(*is_enabled);
+    send_response(response, {{"status", true}, {"enabled", *is_enabled}});
+  }
+
+  /**
    * @brief Build Virtual HID Broker version and installation status.
    *
    * @return Virtual HID Broker status JSON.
@@ -2699,6 +2743,8 @@ namespace confighttp {
     server.resource["^/api/restart$"]["POST"] = restart;
     server.resource["^/api/permissions$"]["GET"] = getPermissions;
     server.resource["^/api/permissions/request$"]["POST"] = requestPermission;
+    server.resource["^/api/desklink/privacy-mode$"]["GET"] = getDeskLinkPrivacyMode;
+    server.resource["^/api/desklink/privacy-mode$"]["POST"] = setDeskLinkPrivacyMode;
     server.resource["^/api/virtual-input/license$"]["GET"] = getVirtualInputLicense;
     server.resource["^/api/virtual-input/license$"]["POST"] = updateVirtualInputLicense;
     server.resource["^/api/virtual-input/status$"]["GET"] = getVirtualInputStatus;
