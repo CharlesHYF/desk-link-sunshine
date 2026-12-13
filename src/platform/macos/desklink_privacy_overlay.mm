@@ -1,7 +1,7 @@
 /**
  * 防窥遮罩窗口的创建销毁，以及从可共享内容中筛选需排除窗口
  * 创建日期：2026-12-07
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-12
  */
 #import "desklink_privacy_overlay.h"
 
@@ -14,8 +14,8 @@
 #include <vector>
 
 // local includes
-#include "desklink_privacy.h"
 #include "src/config.h"
+#include "src/desklink_privacy.h"
 #include "src/logging.h"
 
 using namespace std::literals;
@@ -25,27 +25,12 @@ namespace {
   constexpr int EXCLUDE_LOOKUP_MAX_ATTEMPTS = 5;
   constexpr NSTimeInterval EXCLUDE_LOOKUP_INTERVAL_SECONDS = 0.2;
 
-  NSWindow *overlay_window = nil;
+  NSMutableArray<NSWindow *> *overlay_windows = nil;
 
   /**
-   * 在主线程创建遮罩窗口，调用方保证已在主线程。
+   * 在主线程为一个屏幕创建遮罩窗口并置顶显示，调用方保证已在主线程。
    */
-  void create_overlay_on_main_thread(CGDirectDisplayID displayID) {
-    if (overlay_window) {
-      return;
-    }
-
-    [NSApplication sharedApplication];
-
-    NSRect displayFrame = NSMakeRect(0, 0, CGDisplayPixelsWide(displayID), CGDisplayPixelsHigh(displayID));
-    for (NSScreen *screen in [NSScreen screens]) {
-      NSNumber *screenNumber = screen.deviceDescription[@"NSScreenNumber"];
-      if (screenNumber.unsignedIntValue == displayID) {
-        displayFrame = screen.frame;
-        break;
-      }
-    }
-
+  NSWindow *create_overlay_window(NSRect displayFrame) {
     NSWindow *window = [[NSWindow alloc] initWithContentRect:displayFrame styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
     window.title = [NSString stringWithUTF8String:std::string(desklink::privacy::OVERLAY_WINDOW_TITLE).c_str()];
     window.level = CGShieldingWindowLevel();
@@ -65,18 +50,52 @@ namespace {
 
     [window setFrame:displayFrame display:YES];
     [window orderFrontRegardless];
-    overlay_window = window;
+
+    return window;
   }
 
-  void destroy_overlay_on_main_thread() {
-    if (!overlay_window) {
+  /**
+   * 在主线程为全部屏幕创建遮罩窗口，被抓取的显示器不在屏幕列表中时按其像素尺寸补建一个。
+   */
+  void create_overlay_on_main_thread(CGDirectDisplayID displayID) {
+    if (overlay_windows) {
       return;
     }
 
-    [overlay_window orderOut:nil];
-    [overlay_window close];
-    [overlay_window release];
-    overlay_window = nil;
+    [NSApplication sharedApplication];
+
+    overlay_windows = [[NSMutableArray alloc] init];
+    bool isCapturedScreenFound = false;
+    for (NSScreen *screen in [NSScreen screens]) {
+      NSNumber *screenNumber = screen.deviceDescription[@"NSScreenNumber"];
+      if (screenNumber.unsignedIntValue == displayID) {
+        isCapturedScreenFound = true;
+      }
+
+      NSWindow *window = create_overlay_window(screen.frame);
+      [overlay_windows addObject:window];
+      [window release];
+    }
+
+    if (!isCapturedScreenFound) {
+      NSWindow *window = create_overlay_window(NSMakeRect(0, 0, CGDisplayPixelsWide(displayID), CGDisplayPixelsHigh(displayID)));
+      [overlay_windows addObject:window];
+      [window release];
+    }
+  }
+
+  void destroy_overlay_on_main_thread() {
+    if (!overlay_windows) {
+      return;
+    }
+
+    for (NSWindow *window in overlay_windows) {
+      [window orderOut:nil];
+      [window close];
+    }
+
+    [overlay_windows release];
+    overlay_windows = nil;
   }
 
   /**
@@ -108,6 +127,13 @@ namespace {
       desklink::privacy::MAIN_THREAD_TIMEOUT,
       desklink::privacy::HIDE_GRACE_PERIOD
     );
+    static const bool isHideHandlerRegistered = []() {
+      desklink::privacy::set_hide_handler([]() {
+        controller->hide_now();
+      });
+      return true;
+    }();
+    (void) isHideHandlerRegistered;
 
     return *controller;
   }
@@ -115,7 +141,7 @@ namespace {
 
 BOOL desklink_privacy_show_overlay_if_enabled(CGDirectDisplayID displayID) {
   int osMajorVersion = (int) [NSProcessInfo processInfo].operatingSystemVersion.majorVersion;
-  desklink::privacy::action_e action = desklink::privacy::decide_action(config::video.desklink_privacy_mode, osMajorVersion);
+  desklink::privacy::action_e action = desklink::privacy::decide_action(desklink::privacy::is_privacy_requested(config::video.desklink_privacy_mode), osMajorVersion);
 
   if (action == desklink::privacy::action_e::disabled) {
     return YES;
@@ -128,7 +154,7 @@ BOOL desklink_privacy_show_overlay_if_enabled(CGDirectDisplayID displayID) {
 
   BOOL isShown = get_overlay_controller().show(displayID);
   if (!isShown) {
-    BOOST_LOG(error) << "DeskLink privacy overlay could not be created because the main thread did not respond (system tray must be enabled), streaming without privacy overlay"sv;
+    BOOST_LOG(error) << "DeskLink privacy overlay could not be created because the main thread did not respond, streaming without privacy overlay"sv;
   }
 
   return isShown;
@@ -143,7 +169,7 @@ void desklink_privacy_schedule_hide_overlay(void) {
 }
 
 void desklink_privacy_report_unprotected_capture(void) {
-  if (desklink::privacy::is_privacy_bypassed(config::video.desklink_privacy_mode, false)) {
+  if (desklink::privacy::is_privacy_bypassed(desklink::privacy::is_privacy_requested(config::video.desklink_privacy_mode), false)) {
     BOOST_LOG(error) << "DeskLink privacy mode is enabled but this capture backend cannot exclude the overlay, streaming without privacy overlay"sv;
     get_overlay_controller().hide_now();
   }

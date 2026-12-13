@@ -3284,8 +3284,8 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     <tr>
         <td>Description</td>
         <td colspan="2">
-            DeskLink privacy mode: covers the captured physical display with a full-screen black overlay and excludes the overlay from the capture, so the person at the host sees a notice while the remote user sees the real desktop.
-            @note{This option only applies when using macOS 14 or later with ScreenCaptureKit capture and the system tray enabled (the overlay is created on the main thread). Otherwise, including when capture falls back to AVFoundation, the stream continues without the overlay and an error is logged.}
+            DeskLink privacy mode: covers every physical display with a full-screen black overlay and excludes the overlay from the capture, so the person at the host sees a notice while the remote user sees the real desktop. DeskLink can also enable the overlay for a single session through `POST /api/desklink/privacy-mode` without changing this option.
+            @note{This option only applies when using macOS 14 or later with ScreenCaptureKit capture, or Windows 10 version 2004 or later. Otherwise, including when capture falls back to AVFoundation, the stream continues without the overlay and an error is logged.}
         </td>
     </tr>
     <tr>
@@ -3309,7 +3309,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
         <td>Description</td>
         <td colspan="2">
             Notice text shown on the privacy overlay. An empty value uses the built-in text.
-            @note{This option only applies when using macOS and [desklink_privacy_mode](#desklink_privacy_mode) is enabled.}
+            @note{This option only applies when using macOS or Windows and the privacy overlay is enabled.}
         </td>
     </tr>
     <tr>

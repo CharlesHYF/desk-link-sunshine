@@ -1,24 +1,23 @@
 /**
- * 防窥模式启用判定、遮罩生命周期控制、查找重试与窗口筛选的单元测试
+ * 防窥模式启用判定、会话开关、遮罩生命周期控制、查找重试与窗口筛选的单元测试
  * 创建日期：2026-12-07
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-12
  */
+// test includes
+#include "../tests_common.h"
 
-#ifdef __APPLE__
-  // test includes
-  #include "../../../tests_common.h"
+// standard includes
+#include <chrono>
+#include <cstdint>
+#include <deque>
+#include <functional>
+#include <optional>
+#include <string>
+#include <thread>
+#include <vector>
 
-  // standard includes
-  #include <chrono>
-  #include <cstdint>
-  #include <deque>
-  #include <functional>
-  #include <string>
-  #include <thread>
-  #include <vector>
-
-  // local includes
-  #include "src/platform/macos/desklink_privacy.h"
+// local includes
+#include "src/desklink_privacy.h"
 
 namespace {
   using desklink::privacy::action_e;
@@ -343,4 +342,86 @@ TEST(DeskLinkPrivacyOverlayTest, HideNowStaysQueuedWhenMainThreadIsLate) {
   EXPECT_EQ(mainThread.destroy_count, 1);
   EXPECT_FALSE(controller.is_visible());
 }
-#endif
+
+namespace {
+  /**
+   * 每个用例前后恢复会话开关与隐藏处理，避免全局状态影响其他用例。
+   */
+  class DeskLinkPrivacySessionTest: public testing::Test {
+  protected:
+    void SetUp() override {
+      desklink::privacy::set_hide_handler(nullptr);
+      desklink::privacy::set_session_privacy_enabled(false);
+    }
+
+    void TearDown() override {
+      desklink::privacy::set_hide_handler(nullptr);
+      desklink::privacy::set_session_privacy_enabled(false);
+    }
+  };
+}  // namespace
+
+TEST_F(DeskLinkPrivacySessionTest, SessionSwitchIsOffByDefault) {
+  EXPECT_FALSE(desklink::privacy::is_session_privacy_enabled());
+  EXPECT_FALSE(desklink::privacy::is_privacy_requested(false));
+}
+
+TEST_F(DeskLinkPrivacySessionTest, ConfigOrSessionSwitchRequestsPrivacy) {
+  EXPECT_TRUE(desklink::privacy::is_privacy_requested(true));
+
+  desklink::privacy::set_session_privacy_enabled(true);
+  EXPECT_TRUE(desklink::privacy::is_session_privacy_enabled());
+  EXPECT_TRUE(desklink::privacy::is_privacy_requested(false));
+
+  desklink::privacy::set_session_privacy_enabled(false);
+  EXPECT_FALSE(desklink::privacy::is_privacy_requested(false));
+}
+
+TEST_F(DeskLinkPrivacySessionTest, DisablingSessionSwitchHidesOverlayImmediately) {
+  int hide_count = 0;
+  desklink::privacy::set_hide_handler([&hide_count]() {
+    hide_count++;
+  });
+
+  desklink::privacy::set_session_privacy_enabled(true);
+  EXPECT_EQ(hide_count, 0);
+
+  desklink::privacy::set_session_privacy_enabled(false);
+  EXPECT_EQ(hide_count, 1);
+}
+
+TEST_F(DeskLinkPrivacySessionTest, DisablingWithoutRegisteredHandlerDoesNothing) {
+  desklink::privacy::set_session_privacy_enabled(true);
+  desklink::privacy::set_session_privacy_enabled(false);
+  EXPECT_FALSE(desklink::privacy::is_session_privacy_enabled());
+}
+
+TEST_F(DeskLinkPrivacySessionTest, DisablingSessionSwitchHidesOverlayShownByController) {
+  fake_main_thread_t mainThread;
+  mainThread.is_running_inline = true;
+  desklink::privacy::overlay_controller_t controller(mainThread.make_hooks(), SHORT_TIMEOUT, LONG_GRACE);
+  desklink::privacy::set_hide_handler([&controller]() {
+    controller.hide_now();
+  });
+
+  desklink::privacy::set_session_privacy_enabled(true);
+  ASSERT_TRUE(controller.show(FIRST_DISPLAY_ID));
+  ASSERT_TRUE(controller.is_visible());
+
+  desklink::privacy::set_session_privacy_enabled(false);
+  EXPECT_FALSE(controller.is_visible());
+  EXPECT_EQ(mainThread.destroy_count, 1);
+}
+
+TEST(DeskLinkPrivacyRequestTest, ParsesBooleanEnabledField) {
+  EXPECT_EQ(desklink::privacy::parse_privacy_mode_request(R"({"enabled":true})"), std::optional<bool>(true));
+  EXPECT_EQ(desklink::privacy::parse_privacy_mode_request(R"({"enabled":false})"), std::optional<bool>(false));
+}
+
+TEST(DeskLinkPrivacyRequestTest, RejectsMalformedRequests) {
+  EXPECT_FALSE(desklink::privacy::parse_privacy_mode_request("not-json").has_value());
+  EXPECT_FALSE(desklink::privacy::parse_privacy_mode_request("[]").has_value());
+  EXPECT_FALSE(desklink::privacy::parse_privacy_mode_request("{}").has_value());
+  EXPECT_FALSE(desklink::privacy::parse_privacy_mode_request(R"({"enabled":1})").has_value());
+  EXPECT_FALSE(desklink::privacy::parse_privacy_mode_request(R"({"enabled":"true"})").has_value());
+}
