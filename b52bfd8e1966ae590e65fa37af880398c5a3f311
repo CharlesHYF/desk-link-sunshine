@@ -1,0 +1,67 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/windows-build-deps",
+ "verified_sha": "b52bfd8e1966ae590e65fa37af880398c5a3f311",
+ "base_sha": "fde4e7d7eaee4bea3b3afa6c22480ccca0eecc55",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:ab6d032b0e6fa6e9d",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/windows-build-deps:b52bfd8e1966",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "222e61811cb782165252332c0fdfb4cf3a06f1e733c005934932502a40683a93",
+  "output_tail": "\u001b[0;32m[  SKIPPED ] \u001b[mUtfUtilsTest.UtfUtilsNotAvailableOnNonWindows\n\u001b[0;32m[  SKIPPED ] \u001b[mExternalCommands/ExternalCommandTest.RunExternalCommand/Flatpak_installer_preserves_packaged_files\n\u001b[0;32m[  SKIPPED ] \u001b[mExternalCommands/ExternalCommandTest.RunExternalCommand/Flatpak_installer_preserves_literal_shell_syntax\n\u001b[0;32m[  SKIPPED ] \u001b[mExternalCommands/ExternalCommandTest.RunExternalCommand/Flatpak_installer_stops_after_module_configuration_failure\n\u001b[0;32m[  SKIPPED ] \u001b[mExternalCommands/ExternalCommandTest.RunExternalCommand/Flatpak_installer_stops_after_missing_udev_rules\n\u001b[0;32m[  SKIPPED ] \u001b[mExternalCommands/ExternalCommandTest.RunExternalCommand/Flatpak_installer_stops_after_udev_installation_failure\n\u001b[0;32m[  SKIPPED ] \u001b[mExternalCommands/ExternalCommandTest.RunExternalCommand/Flatpak_installer_stops_after_udev_reload_failure\n[OK] 测试执行完毕(Web 界面、校验脚本与 macOS 原生单元测试)。"
+ },
+ "commands": [
+  {
+   "cmd": "bash scripts/check.sh --changed fde4e7d7",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  },
+  {
+   "cmd": "ruby -ryaml -e 'YAML.load_file(\".github/workflows/build-windows.yml\")'",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "gh run view 49091020252 -R CharlesHYF/desk-link-sunshine --json conclusion --jq .conclusion",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "81b2bd4ea98c8db66554fbc8d7637a1a69a130f331feb732b75caab4c4868fd5",
+   "output_tail": "success"
+  },
+  {
+   "cmd": "cmake-build-ci/tests/test_sunshine --gtest_filter='*DeskLink*'",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "dbd339420ae8a6a77187ce2fbb7acc0435faab6e9b5ed3bcd9d29ae1d8336c3e",
+   "output_tail": "[----------] 1 test from ConfigHttpPinApprovalTest\n[ RUN      ] ConfigHttpPinApprovalTest.PendingPinApprovalKeepsDeskLinkRequestsResponsive\n[       OK ] ConfigHttpPinApprovalTest.PendingPinApprovalKeepsDeskLinkRequestsResponsive (126 ms)\n[----------] 1 test from ConfigHttpPinApprovalTest (126 ms total)\n\n[----------] Global test environment tear-down\n[==========] 28 tests from 6 test suites ran. (411 ms total)\n[  PASSED  ] 28 tests."
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "test_cases/regression/windows-build-libtiff.md",
+   "line": 0,
+   "description": "状态栏把第三次失败也写成构建步骤失败，已改为区分所在步骤。",
+   "evidence": "49089329192 日志。"
+  }
+ ],
+ "summary": "三个失败运行的报错与说明一致，修复运行 49091020252 结论为 success 且 headSha 与本地分支一致，PE 校验输出 pei-x86-64、代码段对比 [OK]；workflow 只新增依赖，没有放宽任何 [NG] 检查。",
+ "created_at": "2026-12-13T09:29:07Z"
+}
