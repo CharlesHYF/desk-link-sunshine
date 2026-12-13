@@ -13,6 +13,7 @@
 
 // platform includes
 #ifdef __APPLE__
+  #include "platform/macos/desklink_main_loop.h"
   #include "platform/macos/misc.h"
 
   #include <mach-o/dyld.h>
@@ -157,9 +158,17 @@ void mainThreadLoop(const std::shared_ptr<safe::event_t<bool>> &shutdown_event) 
 #endif
 
   if (!run_loop) {
+#ifdef __APPLE__
+    // DeskLink: the privacy overlay is created on the main thread, so keep its run loop alive without the tray.
+    BOOST_LOG(info) << "Starting DeskLink main run loop for the privacy overlay"sv;
+    desklink_run_main_loop_until([&shutdown_event]() {
+      return shutdown_event->peek();
+    });
+#else
     BOOST_LOG(info) << "No main thread features enabled, skipping event loop"sv;
     // Wait for shutdown
     shutdown_event->view();
+#endif
     return;
   }
 

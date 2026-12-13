@@ -1,7 +1,7 @@
 /**
- * 防窥模式的启用判定、遮罩生命周期控制与窗口筛选逻辑，不依赖 AppKit 与 ScreenCaptureKit
+ * 防窥模式的启用判定、会话开关、遮罩生命周期控制与窗口筛选逻辑，不依赖平台窗口接口
  * 创建日期：2026-12-07
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-12
  */
 #pragma once
 
@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -135,6 +136,41 @@ namespace desklink::privacy {
    * @return 防窥失效返回真。
    */
   bool is_privacy_bypassed(bool is_enabled, bool is_overlay_capable_backend);
+
+  /**
+   * 保存 DeskLink 为当前会话请求的防窥开关，关闭时调用已登记的隐藏处理立即移除遮罩。
+   *
+   * @param is_enabled 会话是否需要防窥。
+   */
+  void set_session_privacy_enabled(bool is_enabled);
+
+  /**
+   * 读取 DeskLink 为当前会话请求的防窥开关，进程启动后默认关闭。
+   */
+  bool is_session_privacy_enabled();
+
+  /**
+   * 判断抓屏开始时是否需要防窥：配置开关或会话开关任一开启即需要。
+   *
+   * @param is_config_enabled 配置项 desklink_privacy_mode 是否开启。
+   * @return 需要防窥返回真。
+   */
+  bool is_privacy_requested(bool is_config_enabled);
+
+  /**
+   * 登记会话开关关闭时立即隐藏遮罩的处理，由平台遮罩实现在创建控制器时登记，传空处理表示取消登记。
+   *
+   * @param handler 隐藏遮罩的处理。
+   */
+  void set_hide_handler(task_t handler);
+
+  /**
+   * 解析会话防窥开关接口的请求体，只接受带布尔字段 enabled 的 JSON 对象。
+   *
+   * @param body 请求体原文。
+   * @return enabled 字段的值，格式不符时返回空。
+   */
+  std::optional<bool> parse_privacy_mode_request(const std::string &body);
 
   /**
    * 根据配置开关与系统版本决定防窥模式的处理方式。

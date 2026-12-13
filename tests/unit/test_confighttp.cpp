@@ -30,6 +30,7 @@
 #include <src/config.h>
 #include <src/confighttp.h>
 #include <src/crypto.h>
+#include <src/desklink_privacy.h>
 #include <src/httpcommon.h>
 #include <src/network.h>
 #include <src/nvhttp.h>
@@ -340,6 +341,8 @@ protected:
     server->resource["^/virtual-input-license-test$"]["POST"] = confighttp::updateVirtualInputLicense;
     server->resource["^/permissions-test$"]["GET"] = confighttp::getPermissions;
     server->resource["^/permissions-test$"]["POST"] = confighttp::requestPermission;
+    server->resource["^/desklink-privacy-test$"]["GET"] = confighttp::getDeskLinkPrivacyMode;
+    server->resource["^/desklink-privacy-test$"]["POST"] = confighttp::setDeskLinkPrivacyMode;
     server->resource["^/pairing-test$"]["DELETE"] = confighttp::cancelPairing;
     server->resource["^/pairing-test$"]["GET"] = confighttp::getPendingPairings;
     server->resource["^/pairing-test$"]["POST"] = confighttp::savePin;
@@ -1827,6 +1830,47 @@ TEST_F(ConfigHttpTest, PermissionsEndpointRejectsMalformedAndUnknownRequests) {
   EXPECT_EQ(client->request("POST", "/permissions-test", "not-json", headers)->status_code, "400 Bad Request");
   EXPECT_EQ(client->request("POST", "/permissions-test", R"({"id":1})", headers)->status_code, "400 Bad Request");
   EXPECT_EQ(client->request("POST", "/permissions-test", R"({"id":"unknown"})", headers)->status_code, "400 Bad Request");
+}
+
+TEST_F(ConfigHttpTest, DeskLinkPrivacyModeRequiresAuthenticationAndCsrf) {
+  SimpleWeb::CaseInsensitiveMultimap headers;
+  headers.emplace("Content-Type", "application/json");
+  EXPECT_EQ(client->request("GET", "/desklink-privacy-test", "", headers)->status_code, "401 Unauthorized");
+  EXPECT_EQ(client->request("POST", "/desklink-privacy-test", R"({"enabled":true})", headers)->status_code, "401 Unauthorized");
+
+  headers.emplace("Authorization", create_auth_header("testuser", "testpass"));
+  headers.emplace("Origin", "https://example.invalid");
+  const auto response = client->request("POST", "/desklink-privacy-test", R"({"enabled":true})", headers);
+  EXPECT_EQ(response->status_code, "400 Bad Request");
+  EXPECT_FALSE(desklink::privacy::is_session_privacy_enabled());
+}
+
+TEST_F(ConfigHttpTest, DeskLinkPrivacyModeSetsAndReportsSessionSwitch) {
+  SimpleWeb::CaseInsensitiveMultimap headers;
+  headers.emplace("Content-Type", "application/json");
+  headers.emplace("Authorization", create_auth_header("testuser", "testpass"));
+
+  auto response = client->request("POST", "/desklink-privacy-test", R"({"enabled":true})", headers);
+  ASSERT_EQ(response->status_code, "200 OK");
+  EXPECT_TRUE(desklink::privacy::is_session_privacy_enabled());
+
+  response = client->request("GET", "/desklink-privacy-test", "", headers);
+  ASSERT_EQ(response->status_code, "200 OK");
+  EXPECT_TRUE(nlohmann::json::parse(response->content.string()).at("enabled").get<bool>());
+
+  response = client->request("POST", "/desklink-privacy-test", R"({"enabled":false})", headers);
+  ASSERT_EQ(response->status_code, "200 OK");
+  EXPECT_FALSE(desklink::privacy::is_session_privacy_enabled());
+}
+
+TEST_F(ConfigHttpTest, DeskLinkPrivacyModeRejectsMalformedRequests) {
+  SimpleWeb::CaseInsensitiveMultimap headers;
+  headers.emplace("Content-Type", "application/json");
+  headers.emplace("Authorization", create_auth_header("testuser", "testpass"));
+
+  EXPECT_EQ(client->request("POST", "/desklink-privacy-test", "not-json", headers)->status_code, "400 Bad Request");
+  EXPECT_EQ(client->request("POST", "/desklink-privacy-test", R"({"enabled":"yes"})", headers)->status_code, "400 Bad Request");
+  EXPECT_FALSE(desklink::privacy::is_session_privacy_enabled());
 }
 
 TEST_F(ConfigHttpTest, VirtualInputLicenseReturnsCurrentStatus) {

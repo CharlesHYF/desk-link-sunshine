@@ -1,7 +1,7 @@
 /**
- * 防窥模式的启用判定、遮罩生命周期控制与窗口筛选逻辑实现
+ * 防窥模式的启用判定、会话开关、遮罩生命周期控制与窗口筛选逻辑实现
  * 创建日期：2026-12-07
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-12
  */
 #include "desklink_privacy.h"
 
@@ -11,9 +11,16 @@
 #include <mutex>
 #include <utility>
 
+// lib includes
+#include <nlohmann/json.hpp>
+
 namespace desklink::privacy {
 
   namespace {
+    std::atomic<bool> is_session_enabled {false};
+    std::mutex hide_handler_mutex;
+    task_t hide_handler;
+
     enum class call_phase_e {
       pending,  ///< 已投递，主线程尚未开始执行。
       running,  ///< 主线程正在执行。
@@ -176,6 +183,52 @@ namespace desklink::privacy {
 
   bool is_privacy_bypassed(bool is_enabled, bool is_overlay_capable_backend) {
     return is_enabled && !is_overlay_capable_backend;
+  }
+
+  void set_session_privacy_enabled(bool is_enabled) {
+    is_session_enabled = is_enabled;
+
+    if (is_enabled) {
+      return;
+    }
+
+    task_t handler;
+    {
+      std::lock_guard<std::mutex> lock(hide_handler_mutex);
+      handler = hide_handler;
+    }
+
+    if (handler) {
+      handler();
+    }
+  }
+
+  bool is_session_privacy_enabled() {
+    return is_session_enabled;
+  }
+
+  bool is_privacy_requested(bool is_config_enabled) {
+    return is_config_enabled || is_session_enabled;
+  }
+
+  void set_hide_handler(task_t handler) {
+    std::lock_guard<std::mutex> lock(hide_handler_mutex);
+    hide_handler = std::move(handler);
+  }
+
+  std::optional<bool> parse_privacy_mode_request(const std::string &body) {
+    nlohmann::json request = nlohmann::json::parse(body, nullptr, false);
+
+    if (request.is_discarded() || !request.is_object()) {
+      return std::nullopt;
+    }
+
+    auto enabled = request.find("enabled");
+    if (enabled == request.end() || !enabled->is_boolean()) {
+      return std::nullopt;
+    }
+
+    return enabled->get<bool>();
   }
 
   action_e decide_action(bool is_enabled, int os_major_version) {

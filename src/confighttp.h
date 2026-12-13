@@ -190,6 +190,22 @@ namespace confighttp {
    */
   void requestPermission(const resp_https_t &response, const req_https_t &request);
 
+  /**
+   * @brief Return the privacy mode DeskLink requested for the current session.
+   *
+   * @param response HTTPS response receiving the privacy mode JSON.
+   * @param request Authenticated HTTPS request.
+   */
+  void getDeskLinkPrivacyMode(const resp_https_t &response, const req_https_t &request);
+
+  /**
+   * @brief Set the privacy mode DeskLink requested for the current session; disabling removes the overlay immediately.
+   *
+   * @param response HTTPS response receiving the result.
+   * @param request Authenticated, CSRF protected request.
+   */
+  void setDeskLinkPrivacyMode(const resp_https_t &response, const req_https_t &request);
+
   void getVirtualInputLicense(const resp_https_t &response, const req_https_t &request);
 
   void updateVirtualInputLicense(const resp_https_t &response, const req_https_t &request);
