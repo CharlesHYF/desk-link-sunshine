@@ -1,7 +1,7 @@
 /**
  * 校验构建产出的 DeskLink 交付标记 desklink-sunshine.json 与源码 git HEAD 一致
  * 创建日期：2026-12-11
- * 修改日期：2026-12-11
+ * 修改日期：2026-12-13
  */
 
 // test includes
@@ -110,4 +110,28 @@ TEST(DeskLinkMarkerTest, MarkerListsAsyncPinApproval) {
   }
 
   EXPECT_TRUE(has_async_pin_approval) << "features 缺少 async-pin-approval: " << features.dump();
+}
+
+TEST(DeskLinkMarkerTest, MarkerListsMergedFeatures) {
+  const auto marker = nlohmann::json::parse(read_marker(get_marker_path()));
+  const auto &features = marker.at("features");
+  ASSERT_TRUE(features.is_array());
+
+  bool has_pairing_unique_id = false;
+  bool has_privacy_mode = false;
+
+  for (const auto &feature : features) {
+    const auto name = feature.get<std::string>();
+
+    if (name == "pairing-unique-id") {
+      has_pairing_unique_id = true;
+    }
+
+    if (name == "privacy-mode") {
+      has_privacy_mode = true;
+    }
+  }
+
+  EXPECT_TRUE(has_pairing_unique_id) << "features 缺少 pairing-unique-id: " << features.dump();
+  EXPECT_TRUE(has_privacy_mode) << "features 缺少 privacy-mode: " << features.dump();
 }
