@@ -1,0 +1,65 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/async-pin-approval",
+ "verified_sha": "ae93363cd33c08f2afd20a3a64293cd7763461c5",
+ "base_sha": "925dc085532ce9cfc3402a12bed3340de097f8e8",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:a2741852e1211494d",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/async-pin-approval:ae93363cd33c",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "665f97cf697c3054a98ea5d7ab251c9dfd2a65b5070d81c7c526f9fb68092dbd",
+  "output_tail": "\u001b[0;32m[  SKIPPED ] \u001b[mUtfUtilsTest.UtfUtilsNotAvailableOnNonWindows\n\u001b[0;32m[  SKIPPED ] \u001b[mExternalCommands/ExternalCommandTest.RunExternalCommand/Flatpak_installer_preserves_packaged_files\n\u001b[0;32m[  SKIPPED ] \u001b[mExternalCommands/ExternalCommandTest.RunExternalCommand/Flatpak_installer_preserves_literal_shell_syntax\n\u001b[0;32m[  SKIPPED ] \u001b[mExternalCommands/ExternalCommandTest.RunExternalCommand/Flatpak_installer_stops_after_module_configuration_failure\n\u001b[0;32m[  SKIPPED ] \u001b[mExternalCommands/ExternalCommandTest.RunExternalCommand/Flatpak_installer_stops_after_missing_udev_rules\n\u001b[0;32m[  SKIPPED ] \u001b[mExternalCommands/ExternalCommandTest.RunExternalCommand/Flatpak_installer_stops_after_udev_installation_failure\n\u001b[0;32m[  SKIPPED ] \u001b[mExternalCommands/ExternalCommandTest.RunExternalCommand/Flatpak_installer_stops_after_udev_reload_failure\n[OK] 测试执行完毕(Web 界面、校验脚本与 macOS 原生单元测试)。"
+ },
+ "commands": [
+  {
+   "cmd": "./cmake-build-ci/tests/test_sunshine --gtest_filter='ConfigHttpPinApprovalTest.*:ConfigHttpTest.Pairing*' --gtest_repeat=5",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c46b0c097f5e600a96aaaaed134ef384cc81215495997a82aaa36df89cffa317",
+   "output_tail": "[       OK ] ConfigHttpPinApprovalTest.MoonlightRetryCancelsSubmittedPinWithoutTouchingRetry (1061 ms)\n[ RUN      ] ConfigHttpPinApprovalTest.CancelledRequestRetriesWithNewPin\n[       OK ] ConfigHttpPinApprovalTest.CancelledRequestRetriesWithNewPin (91 ms)\n[----------] 11 tests from ConfigHttpPinApprovalTest (3388 ms total)\n\n[----------] Global test environment tear-down\n[==========] 17 tests from 2 test suites ran. (3510 ms total)\n[  PASSED  ] 17 tests."
+  },
+  {
+   "cmd": "git diff 925dc085532ce9cfc3402a12bed3340de097f8e8 HEAD --stat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "4a751f3b52f85da9bbc4affcab04bd9cdc0969ccc275f268d0ff4d9b606a7c50",
+   "output_tail": " .checkignore                                     |   4 +\n src/confighttp.cpp                               | 110 ++++-\n src/confighttp.h                                 |  29 +-\n src/nvhttp.cpp                                   | 136 ++++--\n src/nvhttp.h                                     |  42 ++\n test_cases/regression/pin-approval-async-wait.md |  26 +\n tests/unit/test_confighttp.cpp                   | 587 ++++++++++++++++++++++-\n 7 files changed, 883 insertions(+), 51 deletions(-)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "src/confighttp.cpp",
+   "line": 2090,
+   "description": "握手结果回调里 weak_io_context.lock() 临时持有 io_context 共享引用，服务销毁瞬间可能在回调线程销毁 io_context。PR 说明已列为已知低风险。",
+   "evidence": "回调体：weak_io_context.lock() 后 boost::asio::post。"
+  },
+  {
+   "severity": "minor",
+   "file": "src/nvhttp.cpp",
+   "line": 1218,
+   "description": "complete_pairing 在持有 map_id_sess_mutex 时调用结果回调，当前回调只做 lock 与 post，没有死锁，靠头文件注释约束。",
+   "evidence": "expire_pin_submission 在 scoped_lock 内调用 complete_pairing。"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/regression/pin-approval-async-wait.md",
+   "line": 0,
+   "description": "已提交 PIN 的握手无法被 DELETE /api/pin 撤回，文档已列为已知缺口。",
+   "evidence": "文档已知缺口一节；PA-006。"
+  }
+ ],
+ "summary": "POST /api/pin 改为异步等待，实现与测试、回归文档一致。ConfigHttpPinApprovalTest 的 11 个用例与 ConfigHttpTest.Pairing* 的 6 个用例 gtest_repeat=5 全部通过。读源码未发现锁序问题或悬空引用，只有两处低风险遗留。",
+ "created_at": "2026-12-13T07:03:53Z"
+}
