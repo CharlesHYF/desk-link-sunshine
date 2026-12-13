@@ -1,7 +1,7 @@
 # Windows 防窥遮罩（windows-privacy）
 > 模块职责：DeskLink 串流期间在 Windows 被控端全部物理显示器上显示黑色遮罩，遮罩不进入抓屏画面
 > 负责人：Claude Opus 5.5
-> 需求来源：DeskLink `docs/prd.md` 3.10 防窥模式，选型见 DeskLink `docs/decisions.md` 65
+> 需求来源：DeskLink `docs/prd.md` 3.10 防窥模式，选型见 DeskLink `docs/decisions.md` 69
 > 关联代码：`src/platform/windows/desklink_privacy_overlay.h`、`src/platform/windows/desklink_privacy_overlay.cpp`、`src/platform/windows/display_base.cpp`、`src/desklink_privacy.*`
 > 关联测试：`tests/unit/test_desklink_privacy.cpp`(平台无关逻辑)；Windows 窗口代码没有本机可运行的测试
 > 状态：已实现，本机无法编译与运行，依赖 GitHub windows-2022 构建，实机效果待两台真机确认
