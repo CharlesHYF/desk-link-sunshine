@@ -1,0 +1,236 @@
+# 在 Windows 上构建 Sunshine x64 lite 便携包，产物带 DeskLink 交付标记，供 DeskLink 安装包内置
+# 创建日期：2026-12-11
+# 修改日期：2026-12-13
+name: build-windows
+
+# agents/** 与 verify.yml 一致，AI 分支推送后即可拿到 Windows 产物
+on:
+  push:
+    branches:
+      - master
+      - "feature/**"
+      - "agents/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  build-windows-amd64:
+    name: Windows x64 lite 便携包
+    runs-on: windows-2022
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          submodules: recursive
+
+      # 依赖清单取自上游 ci-windows.yml 的 Windows-AMD64 配置，去掉只用于文档、安装器与覆盖率的包
+      - name: 安装 MSYS2 UCRT64 依赖
+        uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c  # v2.34.0
+        with:
+          msystem: ucrt64
+          update: true
+          install: >-
+            git
+            unzip
+            mingw-w64-ucrt-x86_64-boost
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-cppwinrt
+            mingw-w64-ucrt-x86_64-curl-winssl
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-miniupnpc
+            mingw-w64-ucrt-x86_64-nlohmann-json
+            mingw-w64-ucrt-x86_64-onevpl
+            mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-opus
+            mingw-w64-ucrt-x86_64-toolchain
+            mingw-w64-ucrt-x86_64-qt6-static
+            mingw-w64-ucrt-x86_64-MinHook
+
+      # Web 界面构建要求原生 Windows Node.js，MSYS2 自带的 Node.js 与 Rolldown 不兼容
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: 记录 Node.js 目录
+        shell: pwsh
+        run: |
+          $NODEJS_PATH = Split-Path -Path (Get-Command node).Source -Parent
+          echo "NODEJS_PATH=$NODEJS_PATH" >> $env:GITHUB_ENV
+
+      # 参数与上游 ci-windows.yml 一致，关闭文档与测试，只产出运行所需的程序与资源
+      - name: 构建 Sunshine
+        run: |
+          set -euo pipefail
+          export PATH="$PATH:$(cygpath "$NODEJS_PATH")"
+
+          cmake \
+            -B build \
+            -G Ninja \
+            -S . \
+            -DBUILD_DOCS=OFF \
+            -DBUILD_TESTS=OFF \
+            -DBUILD_WERROR=ON \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DSUNSHINE_ASSETS_DIR=assets \
+            -DSUNSHINE_PUBLISHER_NAME="DeskLink" \
+            -DSUNSHINE_PUBLISHER_WEBSITE="https://github.com/CharlesHYF/desk-link-sunshine" \
+            -DSUNSHINE_PUBLISHER_ISSUE_URL="https://github.com/CharlesHYF/desk-link-sunshine/issues"
+          echo "::add-matcher::.github/matchers/gcc.json"
+          ninja -C build
+          echo "::remove-matcher owner=gcc::"
+
+      # 打包会剥离符号，在构建树的 sunshine.exe 上核验异步 PIN 审批修复引入的函数存在
+      - name: 核验异步 PIN 审批修复
+        run: |
+          set -euo pipefail
+          nm -C build/sunshine.exe > build/sunshine-symbols.txt
+          required_symbols=(
+            "nvhttp::submit_pin("
+            "nvhttp::register_pairing_result_callback("
+            "nvhttp::expire_pin_submission("
+          )
+
+          for required_symbol in "${required_symbols[@]}"; do
+
+            if ! grep -F "${required_symbol}" build/sunshine-symbols.txt; then
+              echo "[NG] build/sunshine.exe 缺少符号 ${required_symbol}"
+              exit 1
+            fi
+          done
+
+          echo "[OK] build/sunshine.exe 含异步 PIN 审批修复的函数"
+
+      # 与上游一致：可执行文件只允许依赖系统 DLL 与随包分发的 zlib1.dll
+      - name: 检查可执行文件的运行时依赖
+        run: |
+          set -euo pipefail
+          binaries=(
+            build/sunshine.exe
+            build/tools/audio-info.exe
+            build/tools/dxgi-info.exe
+            build/tools/sunshinesvc.exe
+          )
+          unexpected_deps=""
+
+          for binary in "${binaries[@]}"; do
+            echo "::group::ldd ${binary}"
+            linkage="$(ldd "${binary}")"
+            echo "${linkage}"
+            echo "::endgroup::"
+            unexpected_for_binary="$(awk '
+              BEGIN { IGNORECASE = 1 }
+              $1 == "zlib1.dll" { next }
+              $1 ~ /^api-ms-win-/ { next }
+              $1 ~ /^ext-ms-win-/ { next }
+              $0 ~ /=>[[:space:]]+not found/ { print }
+              $0 ~ /=>[[:space:]]+\/(clangarm64|clang64|mingw32|mingw64|ucrt64)\/bin\// { print }
+            ' <<< "${linkage}")"
+
+            if [[ -n "${unexpected_for_binary}" ]]; then
+              unexpected_deps="${unexpected_deps}"$'\n'"${binary}:"$'\n'"${unexpected_for_binary}"
+            fi
+          done
+
+          if [[ -n "${unexpected_deps}" ]]; then
+            echo "[NG] 发现未随包分发的运行时依赖:${unexpected_deps}"
+            exit 1
+          fi
+
+      # 用与 LizardByte Sunshine-Windows-AMD64-lite.zip 相同的 cpack ZIP 生成器输出，再解压为便携目录
+      - name: 生成 lite 便携目录
+        run: |
+          set -euo pipefail
+          (cd build && cpack -G ZIP)
+          rm -rf lite-extract lite
+          unzip -q build/cpack_artifacts/Sunshine.zip -d lite-extract
+
+          if [[ -f lite-extract/sunshine.exe ]]; then
+            mv lite-extract lite
+          else
+            mv lite-extract/Sunshine lite
+          fi
+
+      # 剥离符号不改代码段，代码段一致说明便携目录的 sunshine.exe 来自上面核验过的构建
+      - name: 对比便携目录与构建树的代码段
+        run: |
+          set -euo pipefail
+          objcopy -O binary --only-section=.text build/sunshine.exe build/sunshine-text.bin
+          objcopy -O binary --only-section=.text lite/sunshine.exe build/lite-sunshine-text.bin
+
+          if ! cmp build/sunshine-text.bin build/lite-sunshine-text.bin; then
+            echo "[NG] 便携目录的 sunshine.exe 代码段与构建树不一致"
+            exit 1
+          fi
+
+          echo "[OK] 便携目录的 sunshine.exe 代码段与构建树一致"
+
+      # 校验 DeskLink 安装包依赖的文件与交付标记，标记里的提交须等于本次构建的提交
+      - name: 校验 lite 便携目录与交付标记
+        env:
+          EXPECTED_COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          for required_file in sunshine.exe tools/sunshinesvc.exe desklink-sunshine.json; do
+
+            if [[ ! -f "lite/${required_file}" ]]; then
+              echo "[NG] lite 便携目录缺少 ${required_file}"
+              exit 1
+            fi
+          done
+
+          if [[ ! -d lite/assets/web ]]; then
+            echo "[NG] lite 便携目录缺少 assets/web"
+            exit 1
+          fi
+
+          # 校验 PE 文件格式为 x86-64，避免把 ARM64 或 32 位产物当作 x64 交付
+          for pe_file in sunshine.exe tools/sunshinesvc.exe; do
+            pe_format="$(objdump -f "lite/${pe_file}" | sed -n 's/.*file format //p' | head -n 1)"
+
+            if [[ "${pe_format}" != "pei-x86-64" ]]; then
+              echo "[NG] lite/${pe_file} 的文件格式为 ${pe_format}，期望 pei-x86-64"
+              exit 1
+            fi
+
+            echo "lite/${pe_file}: ${pe_format}"
+          done
+
+          marker="$(tr -d '\r\n' < lite/desklink-sunshine.json)"
+          echo "desklink-sunshine.json: ${marker}"
+
+          if [[ "${marker}" != *"\"source\":\"desk-link-sunshine\""* ]] \
+            || [[ "${marker}" != *"\"commit\":\"${EXPECTED_COMMIT}\""* ]] \
+            || [[ "${marker}" != *"\"async-pin-approval\""* ]]; then
+            echo "[NG] 交付标记与本次构建不一致，期望 commit ${EXPECTED_COMMIT} 且含 async-pin-approval"
+            exit 1
+          fi
+
+          echo "[OK] lite 便携目录与交付标记校验通过"
+
+      - name: 上传 lite 便携目录
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: desk-link-sunshine-windows-amd64-lite
+          path: lite/
+          if-no-files-found: error
+
+      # 未剥离符号的 sunshine.exe 供本机复核修复符号与代码段，不随 DeskLink 安装包分发
+      - name: 上传未剥离符号的 sunshine.exe
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: desk-link-sunshine-windows-amd64-unstripped
+          path: build/sunshine.exe
+          if-no-files-found: error
+          retention-days: 14

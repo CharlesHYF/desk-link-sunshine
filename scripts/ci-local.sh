@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 在本机复现 GitHub CI 的规范校验、提交信息扫描与 macOS 构建测试，CI 各 job 也调用本脚本的对应步骤
 # 创建日期：2026-12-05
-# 修改日期：2026-12-07
+# 修改日期：2026-12-11
 
 set -uo pipefail
 
@@ -11,11 +11,12 @@ cd "${REPO_ROOT}" || exit 1
 UPSTREAM_URL="https://github.com/SunshineStream/Sunshine.git"
 UPSTREAM_REF="refs/remotes/upstream/master"
 
-# 本仓库 CI 只运行这些 workflow；ci-macos.yml 只有 workflow_call 触发且没有调用方，保留它是因为上游测试读取该文件
+# 本仓库只运行这些 workflow，build-windows.yml 产出 DeskLink 内置的 Windows 组件；ci-macos.yml 只有 workflow_call 触发且没有调用方，保留它是因为上游测试读取该文件
 ALLOWED_WORKFLOWS=(
 	".github/workflows/verify.yml"
 	".github/workflows/independent-verification.yml"
 	".github/workflows/ci-macos.yml"
+	".github/workflows/build-windows.yml"
 )
 
 # 获取上游 master 最新提交，离线时沿用本地已有的上游引用
