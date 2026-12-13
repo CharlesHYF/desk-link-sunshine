@@ -182,6 +182,7 @@ namespace nvhttp {
     std::string id;  ///< Unguessable approval identifier.
     std::string name;  ///< Untrusted device name reported by the pairing client.
     std::string address;  ///< Network address from which the request originated.
+    std::string unique_id;  ///< Client-provided Moonlight unique ID, used by DeskLink to bind a PIN to its own client.
   };
 
   /**

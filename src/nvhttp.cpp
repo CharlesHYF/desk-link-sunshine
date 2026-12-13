@@ -709,6 +709,7 @@ namespace nvhttp {
         .id = sess->async_insert_pin.id,
         .name = sess->async_insert_pin.device_name,
         .address = sess->async_insert_pin.address,
+        .unique_id = sess->client.uniqueID,
       });
     }
     return result;

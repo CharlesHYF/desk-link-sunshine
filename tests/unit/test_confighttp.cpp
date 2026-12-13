@@ -20,6 +20,7 @@
 #include <future>
 #include <iostream>
 #include <list>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <set>
@@ -708,6 +709,7 @@ TEST_F(ConfigHttpTest, PairingRestApiListsAuthenticatedPendingRequests) {
   EXPECT_EQ(body.at("pairings").front().at("id"), pairing_id);
   EXPECT_EQ(body.at("pairings").front().at("name"), "REST client");
   EXPECT_EQ(body.at("pairings").front().at("address"), "192.0.2.30");
+  EXPECT_EQ(body.at("pairings").front().at("unique_id"), "rest-api-client");
 }
 
 TEST_F(ConfigHttpTest, PairingRestApiRejectsMalformedFieldsWithoutConsumingRequest) {
@@ -1220,6 +1222,27 @@ TEST_F(ConfigHttpPinApprovalTest, SameNameClientsReceiveOnlyTheirOwnPin) {
   EXPECT_TRUE(nvhttp::test_support::complete_pairing(first_request.pairing_id, false));
   EXPECT_FALSE(read_pin_status(first_pin_response));
   EXPECT_TRUE(wait_for_released_pin_approval(first_completion));
+}
+
+/**
+ * @brief The pending list tells same-name Moonlight clients apart by the unique ID each one sent.
+ */
+TEST_F(ConfigHttpPinApprovalTest, PendingListIdentifiesSameNameClientsByUniqueId) {
+  auto &first_request = park_moonlight_request("pin-approval-client-a");
+  auto &second_request = park_moonlight_request("pin-approval-client-b");
+  ASSERT_FALSE(first_request.pairing_id.empty());
+  ASSERT_FALSE(second_request.pairing_id.empty());
+
+  const auto pending_pairings = send_management_request("GET", "/pairing-test", "");
+  EXPECT_LT(pending_pairings.elapsed, PROMPT_RESPONSE_LIMIT);
+  ASSERT_EQ(pending_pairings.body.at("pairings").size(), 2);
+  std::map<std::string, std::string, std::less<>> pairing_ids_by_unique_id;
+  for (const auto &pairing : pending_pairings.body.at("pairings")) {
+    EXPECT_EQ(pairing.at("name"), "TestClient");
+    pairing_ids_by_unique_id.emplace(pairing.value("unique_id", ""), pairing.at("id").get<std::string>());
+  }
+  EXPECT_EQ(pairing_ids_by_unique_id["pin-approval-client-a"], first_request.pairing_id);
+  EXPECT_EQ(pairing_ids_by_unique_id["pin-approval-client-b"], second_request.pairing_id);
 }
 
 /**

@@ -1897,6 +1897,7 @@ namespace confighttp {
 
   /**
    * @brief List client pairing requests that are waiting for PIN approval.
+   * Each entry contains `id`, `name`, `address` and `unique_id` (the uniqueid sent by the Moonlight client).
    *
    * @api_examples{/api/pin|:| GET|:| null}
    */
@@ -1914,6 +1915,7 @@ namespace confighttp {
         {"id", pairing.id},
         {"name", pairing.name},
         {"address", pairing.address},
+        {"unique_id", pairing.unique_id},
       });
     }
     send_response(response, output_tree);
