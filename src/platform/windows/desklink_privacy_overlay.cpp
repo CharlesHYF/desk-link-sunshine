@@ -1,7 +1,7 @@
 /**
  * Windows 防窥遮罩：在独立线程为每个显示器创建不进入抓屏的置顶黑色窗口
  * 创建日期：2026-12-12
- * 修改日期：2026-12-12
+ * 修改日期：2026-12-13
  */
 #include "desklink_privacy_overlay.h"
 
@@ -49,6 +49,9 @@ namespace {
   constexpr BYTE OVERLAY_OPAQUE_ALPHA = 255;
 
   constexpr int OVERLAY_FONT_HEIGHT = 48;
+
+  // 系统箭头光标的资源编号，与 IDC_ARROW 相同；未定义 UNICODE 时 IDC_ARROW 是窄字符版本，不能传给 LoadCursorW
+  constexpr WORD ARROW_CURSOR_ID = 32512;
 
   /**
    * 延迟执行的任务与到期时间。
@@ -265,7 +268,7 @@ namespace {
     window_class.cbSize = sizeof(window_class);
     window_class.lpfnWndProc = overlay_window_proc;
     window_class.hInstance = GetModuleHandleW(nullptr);
-    window_class.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    window_class.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(ARROW_CURSOR_ID));
     window_class.hbrBackground = static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
     window_class.lpszClassName = OVERLAY_CLASS_NAME;
 

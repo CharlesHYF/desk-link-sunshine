@@ -1,13 +1,15 @@
 # 生成并安装 DeskLink 交付标记 desklink-sunshine.json，供打包时机器校验组件来源、提交与已带上的修复
 # 创建日期：2026-12-11
-# 修改日期：2026-12-11
+# 修改日期：2026-12-13
 
 # 标记里的来源名，DeskLink 打包工具按它识别本分支构建
 set(DESKLINK_SUNSHINE_SOURCE "desk-link-sunshine")
 
-# 本分支已交付的修复与功能，新增功能合入后在这里追加，例如 pairing-unique-id、pairing-diagnostics
+# 本分支已交付的修复与功能，新增功能合入后在这里追加
 set(DESKLINK_SUNSHINE_FEATURES
-        "async-pin-approval")
+        "async-pin-approval"
+        "pairing-unique-id"
+        "privacy-mode")
 
 # 留空时构建阶段读取源码目录的 git HEAD，无 git 的源码包构建须显式传入完整提交哈希
 set(DESKLINK_SUNSHINE_COMMIT "" CACHE STRING "desklink-sunshine.json 记录的完整提交哈希，留空时读取 git HEAD")
