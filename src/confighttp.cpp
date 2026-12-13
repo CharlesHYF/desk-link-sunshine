@@ -9,6 +9,7 @@
 // standard includes
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <charconv>
 #include <filesystem>
 #include <format>
@@ -21,7 +22,9 @@
 
 // lib includes
 #include <boost/algorithm/string.hpp>
+#include <boost/asio/post.hpp>
 #include <boost/asio/ssl/context.hpp>
+#include <boost/asio/steady_timer.hpp>
 #include <boost/filesystem.hpp>
 #include <lizardbyte/common/env.h>
 #include <nlohmann/json.hpp>
@@ -1962,11 +1965,57 @@ namespace confighttp {
   }
 
   /**
+   * @brief Response held until the Moonlight handshake started by `savePin` finishes.
+   */
+  struct pin_approval_wait_t {
+    /**
+     * @brief Create the wait and its deadline timer on the configuration server event loop.
+     *
+     * @param server_io_context Event loop that runs the configuration server handlers.
+     * @param pin_response Response that receives the final status.
+     */
+    pin_approval_wait_t(SimpleWeb::io_context &server_io_context, resp_https_t pin_response):
+        deadline_timer(server_io_context),
+        response(std::move(pin_response)) {
+      ++pending_pin_approval_wait_count;
+    }
+
+    pin_approval_wait_t(const pin_approval_wait_t &) = delete;
+    pin_approval_wait_t &operator=(const pin_approval_wait_t &) = delete;
+
+    ~pin_approval_wait_t() {
+      --pending_pin_approval_wait_count;
+    }
+
+    static inline std::atomic<std::size_t> pending_pin_approval_wait_count {0};  ///< Live waits, checked by tests for leaks.
+
+    boost::asio::steady_timer deadline_timer;  ///< Fails the handshake when `ping_timeout` passes.
+    resp_https_t response;  ///< Pending POST /api/pin response, released after the status is written.
+  };
+
+  /**
+   * @brief Write the final PIN approval status once and release the deadline timer.
+   *
+   * @param wait Wait created by `savePin`; must run on the configuration server event loop.
+   * @param is_paired Whether Moonlight completed the handshake.
+   */
+  void finish_pin_approval(const std::shared_ptr<pin_approval_wait_t> &wait, const bool is_paired) {
+    if (!wait->response) {
+      return;
+    }
+
+    wait->deadline_timer.cancel();
+    nlohmann::json output_tree;
+    output_tree["status"] = is_paired;
+    send_response(wait->response, output_tree);
+    wait->response.reset();
+  }
+
+  /**
    * @brief Submit a PIN and return whether the selected client completes pairing.
    *
-   * The request remains open for up to the configured `ping_timeout` while
-   * Moonlight completes the cryptographic handshake. A wrong PIN, protocol
-   * failure, cancellation, or timeout returns `{"status":false}`.
+   * The response stays open for up to `ping_timeout` without blocking other requests on the server event loop.
+   * A wrong PIN, protocol failure, cancellation, or timeout returns `{"status":false}`.
    * The body for the post request should be JSON serialized in the following format:
    * @code{.json}
    * {
@@ -1978,7 +2027,7 @@ namespace confighttp {
    *
    * @api_examples{/api/pin|:| POST|:| {"pairing_id":"0123456789abcdef0123456789abcdef","pin":"1234","name":"My PC"}}
    */
-  void savePin(const resp_https_t &response, const req_https_t &request) {
+  void savePin(const std::weak_ptr<SimpleWeb::io_context> &server_io_context, const resp_https_t &response, const req_https_t &request) {
     if (!check_content_type(response, request, "application/json")) {
       return;
     }
@@ -1996,7 +2045,6 @@ namespace confighttp {
     std::stringstream ss;
     ss << request->content.rdbuf();
     try {
-      nlohmann::json output_tree;
       nlohmann::json input_tree = nlohmann::json::parse(ss);
       const std::string name = input_tree.value("name", "");
       const std::string pairing_id = input_tree.value("pairing_id", "");
@@ -2014,13 +2062,57 @@ namespace confighttp {
         return;
       }
 
-      output_tree["status"] = nvhttp::pin(pairing_id, pin, name);
-      send_response(response, output_tree);
+      const auto io_context = server_io_context.lock();
+      const auto submission = io_context ? nvhttp::submit_pin(pairing_id, pin, name) : std::nullopt;
+      if (!submission.has_value()) {
+        nlohmann::json output_tree;
+        output_tree["status"] = false;
+        send_response(response, output_tree);
+        return;
+      }
+
+      // The timer handler owns the wait, so stopping the event loop releases the wait and its response.
+      auto wait = std::make_shared<pin_approval_wait_t>(*io_context, response);
+      wait->deadline_timer.expires_at(submission->deadline);
+      wait->deadline_timer.async_wait([wait, pairing_id, completion = submission->completion](const boost::system::error_code &error) {
+        if (error) {
+          return;
+        }
+
+        nvhttp::expire_pin_submission(pairing_id, completion);
+        bool is_paired = false;
+        {
+          std::lock_guard lock {completion->mutex};
+          is_paired = completion->result.value_or(false);
+        }
+        finish_pin_approval(wait, is_paired);
+      });
+
+      std::weak_ptr<pin_approval_wait_t> weak_wait = wait;
+      std::weak_ptr<SimpleWeb::io_context> weak_io_context = io_context;
+      nvhttp::register_pairing_result_callback(submission->completion, [weak_wait, weak_io_context](const bool is_paired) {
+        const auto callback_io_context = weak_io_context.lock();
+        if (!callback_io_context) {
+          return;
+        }
+
+        boost::asio::post(*callback_io_context, [weak_wait, is_paired]() {
+          if (const auto pending_wait = weak_wait.lock()) {
+            finish_pin_approval(pending_wait, is_paired);
+          }
+        });
+      });
     } catch (std::exception &e) {
       BOOST_LOG(warning) << "SavePin: "sv << e.what();
       bad_request(response, e.what());
     }
   }
+
+#ifdef SUNSHINE_TESTS
+  std::size_t get_pin_approval_wait_count_for_testing() {
+    return pin_approval_wait_t::pending_pin_approval_wait_count.load();
+  }
+#endif
 
   /**
    * @brief Reset the display device persistence.
@@ -2596,7 +2688,9 @@ namespace confighttp {
     server.resource["^/api/password$"]["POST"] = savePassword;
     server.resource["^/api/pin$"]["DELETE"] = cancelPairing;
     server.resource["^/api/pin$"]["GET"] = getPendingPairings;
-    server.resource["^/api/pin$"]["POST"] = savePin;
+    server.resource["^/api/pin$"]["POST"] = [&server](const resp_https_t &response, const req_https_t &request) {
+      savePin(server.io_service, response, request);
+    };
     server.resource["^/api/logs$"]["GET"] = getLogs;
     server.resource["^/api/reset-display-device-persistence$"]["POST"] = resetDisplayDevicePersistence;
     server.resource["^/api/reset-portal-token$"]["POST"] = resetPortalToken;
